@@ -40,8 +40,8 @@ DRV8833 (zie [datasheet](../../../datasheets/DRV8833.pdf), tabellen *H-Bridge Lo
 ## Resultaten (in te vullen)
 | test | resultaat |
 |---|---|
-| `a 150` draait wiel | links / rechts, vooruit / achteruit |
-| `b 150` draait wiel | links / rechts, vooruit / achteruit |
+| `a 150` draait wiel | rechts, **achteruit** (afgeleid uit de evaluatiecode: rechts vooruit = IN1 laag, IN2 PWM = `a -150`); te bevestigen |
+| `b 150` draait wiel | links, **achteruit** (afgeleid: links vooruit = IN4 hoog, IN3 PWM geïnverteerd = `b -150`); te bevestigen |
 | laagste startwaarde A / B | … / … |
 | omwentelingen in 10 s bij 200 (A / B) | … / … (eerder: rechts 30, links 29) |
 

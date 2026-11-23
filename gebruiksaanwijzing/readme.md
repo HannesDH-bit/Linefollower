@@ -68,11 +68,11 @@ Alle commando's zijn niet hoofdlettergevoelig. Elk commando krijgt een antwoord:
 | parameter | eenheid / bereik | standaard | betekenis |
 |---|---|---|---|
 | `cycle` | µs, 500–50000 | 2500 | cyclustijd van de regelkring |
-| `power` | 0–255 | 90 | basissnelheid (PWM) |
+| `power` | 0–255 | 100 | basissnelheid (PWM) |
 | `max` | 0–255 | 255 | absolute PWM-limiet per motor |
 | `diff` | 0–1 | 0,5 | deel van de correctie dat bij het buitenwiel opgeteld wordt (zoals in de template) |
 | `slow` | 0–1 | 0,3 | vertraging in bochten: power × (1 − slow × \|e\|/33,3 mm) |
-| `kp` | PWM/mm | 2,5 | proportioneel |
+| `kp` | PWM/mm | 3,0 | proportioneel |
 | `ki` | PWM/(mm·s) | 0 | integrerend |
 | `kd` | PWM/(mm/s) | 0,05 | differentiërend |
 | `dfilter` | 0–0,99 | 0,5 | laagdoorlaatfilter op de D-term (0 = geen filter) |
@@ -80,8 +80,8 @@ Alle commando's zijn niet hoofdlettergevoelig. Elk commando krijgt een antwoord:
 | `balance` | %, −50…50 | 0 | + vertraagt de rechtermotor, − de linkermotor |
 | `timeout` | ms | 400 | hoe lang zoeken naar een verloren lijn voor de robot stopt |
 | `threshold` | 50–950 | 500 | genormaliseerde waarde vanaf waar een sensor "zwart" is |
-| `swap` | 0/1 | 0 | 0: linkermotor op kanaal A (OUT1/OUT2), 1: op kanaal B |
-| `invleft` / `invright` | 0/1 | 0 | draairichting van de motor omkeren |
+| `swap` | 0/1 | 1 | 0: linkermotor op kanaal A (IN1/IN2), 1: op kanaal B (IN3/IN4) |
+| `invleft` / `invright` | 0/1 | 1 / 1 | draairichting van de motor omkeren |
 | `reverse` | 0/1 | 1 | binnenwiel mag achteruit in scherpe bochten |
 | `fastdecay` | 0/1 | 0 | DRV8833 fast decay waar mogelijk (0 = slow decay) |
 | `ambient` | 0/1 | 0 | omgevingslichtcompensatie (meting met de IR-leds uit/aan; experimenteel) |
@@ -104,7 +104,7 @@ Kalibreer telkens op de ondergrond waarop gereden wordt, en opnieuw bij ander li
 
 ### settings
 Afregelprocedure (eerst de voeding in orde brengen, zie hierboven):
-1. **Motoren:** `test left 120`: het linkerwiel moet vooruit draaien. Draait het rechterwiel, zet dan `swap 1`. Draait het achteruit, zet `invleft 1`. Doe hetzelfde voor `test right 120`. Dan `save`.
+1. **Motoren:** de standaardwaarden (`swap 1`, `invleft 1`, `invright 1`) komen uit de werkende evaluatiecode. Controleer ze toch: `test left 120`: het linkerwiel moet vooruit draaien. Draait het rechterwiel, verander dan `swap` (0 ↔ 1). Draait het achteruit, verander `invleft` (0 ↔ 1). Doe hetzelfde voor `test right 120`. Dan `save`.
 2. **Rechtuit:** `test both 150 3000` op de vloer. Wijkt de robot af, pas dan `balance` aan, in stappen van 2. Bij een eerdere meting was de rechtermotor ongeveer 3 % sneller (30 tegen 29 omwentelingen); meet dat eerst opnieuw.
 3. **Teken van de regeling:** `power 0`, `start`, en duw de robot met de hand zijwaarts van de lijn. De wielen moeten de robot terug naar de lijn sturen. Gebeurt het omgekeerde, dan klopt de sensorvolgorde niet (zie Controle hierboven).
 4. **Kp:** `power 80`, `kd 0`, `ki 0`. Begin met `kp 1`. Verhoog tot de robot de lijn in lichte bochten volgt en net begint te slingeren. Neem dan ongeveer 70 % van die waarde.

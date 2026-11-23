@@ -26,9 +26,9 @@ void settingsDefaults()
   // Bewust voorzichtige startwaarden - GEEN bewezen optimum. Afregelen volgens
   // gebruiksaanwijzing/readme.md.
   params.cycleTime     = 2500;    // 400 Hz
-  params.power         = 90;
+  params.power         = 100;     // = SPEED uit de evaluatiecode (3 toeren gereden)
   params.diff          = 0.5f;
-  params.kp            = 2.5f;    // 33 mm fout -> ~80 PWM correctie
+  params.kp            = 3.0f;    // ~ KP=0.030 uit de evaluatiecode omgerekend: 0,030 * 1000 / 9,525 mm
   params.ki            = 0.0f;
   params.kd            = 0.05f;
   params.maxPwm        = 255;     // motoren krijgen 6,0 V van de DSN-MINI-360
@@ -38,9 +38,12 @@ void settingsDefaults()
   params.balance       = 0;
   params.lostTimeout   = 400;
   params.threshold     = 500;
-  params.swapMotors    = 0;
-  params.invLeft       = 0;
-  params.invRight      = 0;
+  // Overgenomen uit de werkende evaluatiecode (code/finaal/versie evaluatie):
+  //   linkermotor vooruit  = IN4 (D2) HOOG, IN3 (D3) PWM geinverteerd -> kanaal B, "achteruit"-richting
+  //   rechtermotor vooruit = IN1 (D6) LAAG, IN2 (D5) PWM              -> kanaal A, "achteruit"-richting
+  params.swapMotors    = 1;
+  params.invLeft       = 1;
+  params.invRight      = 1;
   params.allowReverse  = 1;
   params.fastDecay     = 0;
   params.ambient       = 0;

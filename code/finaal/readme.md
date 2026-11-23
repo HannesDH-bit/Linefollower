@@ -33,14 +33,8 @@ elke cycleTime µs (niet-blokkerend, micros()):
 
 **Eenheden:** e in mm, u in PWM. kp in PWM/mm, ki in PWM/(mm·s), kd in PWM/(mm/s). Omdat de PID met seconden rekent, blijven kp/ki/kd geldig als je de cyclustijd verandert.
 
-### Waarom eerdere Kp-wijzigingen "niets deden" (te controleren in je oude code)
-Als de fout in mm uitgedrukt wordt (zoals in de template, max. ±33 mm), dan geeft `KP=0.027` maximaal 0,027 × 33 ≈ **1 PWM** stuurcorrectie. Dat is te weinig om een bocht te nemen, en het verschil tussen 0,02 en 0,05 is niet merkbaar. De nieuwe standaard is `kp = 2.5`, ongeveer 80 PWM bij de maximale fout.
-Andere mogelijke oorzaken, die de nieuwe code allemaal afvangt of zichtbaar maakt:
-- De parser van de template reageerde alleen op `\r`, verwerkte backspace niet en liet de buffer na 32 tekens overlopen. Een getypt commando werd dan stil genegeerd. Nu volgt altijd `OK …` of `ERR …`.
-- `set kd` in de template deelt door de cyclustijd: de getoonde en de gebruikte waarde verschillen.
-- De motoren liepen op verschillende PWM-frequenties (D3: 490 Hz, D5/D6: 976 Hz). Nu draaien ze allebei op 976 Hz.
-- Verkeerd teken van de correctie of een omgekeerde sensorvolgorde: controleer met `raw` en `debug on` (zie [gebruiksaanwijzing](../../gebruiksaanwijzing/readme.md)).
-- Een te lage voedingsspanning (3,5 V gemeten) maakt de motoren traag en zwak, ongeacht de PID-waarden.
+### Vergelijking met de evaluatieversie
+De code waarmee 3 toeren gereden werden, staat in [versie evaluatie](versie%20evaluatie/readme.md), samen met een analyse van waarom de robot traag was en de lijn verloor, en wat de nieuwe firmware anders doet. De motorrichtingen, de basissnelheid en Kp uit die versie zijn overgenomen als standaardwaarden.
 
 ## Lijnverlies, onderbrekingen en kruispunten
 | situatie | detectie | reactie |

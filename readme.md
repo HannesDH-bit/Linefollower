@@ -44,7 +44,8 @@ speed: 0,152 m/s gemeten bij de evaluatie (3 toeren, 4144 mm, met de vorige code
 |---|---|
 | prototype (plan B, perfboard) | gebouwd; 3 toeren gereden |
 | voeding | **open probleem:** 3,5 V gemeten op IN en OUT van de DSN-MINI-360 (zie [gebruiksaanwijzing](gebruiksaanwijzing/readme.md#voeding-controleren-en-foutzoeken)) |
-| finale code | nieuw geschreven en gecompileerd, nog te testen op de robot |
+| code evaluatie | [versie evaluatie](code/finaal/versie%20evaluatie/readme.md): 3 toeren, 0,152 m/s, met analyse |
+| finale code | nieuw geschreven en gecompileerd, nog te testen op de robot; motorrichtingen en startwaarden overgenomen uit de evaluatiecode |
 | EasyEDA-schema | onvolledig (symbolen zonder verbindingen); aansluitschema als SVG beschikbaar |
-| mechanische tekeningen | CAD-bestanden nog toe te voegen |
+| mechanische tekeningen | onderplaat als STL/DWG/DWF aanwezig (78 × 164,5 mm); PDF met maatvoering nog toe te voegen |
 | plan A (PCB) | nog niet gestart |
