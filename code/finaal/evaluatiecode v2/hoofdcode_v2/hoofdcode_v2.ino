@@ -32,8 +32,14 @@
 // - SEARCH: PWM van het buitenwiel tijdens dat zoeken.
 // - BACK:   binnenwiel mag tot -BACK achteruit draaien in scherpe
 //           bochten en tijdens het zoeken. BACK=0 = oud gedrag.
-// - EEPROM-versie 2; opgeslagen versie-1-instellingen worden
-//   overgenomen (SPEED, KP, ... blijven behouden).
+// - WIDE:   ziet WIDE of meer sensoren zwart terwijl de lijn net
+//           aan de zijkant zat (lijn langs de balk in een krappe
+//           bocht), dan blijft de robot naar die kant draaien.
+// - DIFF:   verdeling van de correctie over buiten-/binnenwiel,
+//           zoals in de HOGENT-template (0.5 = oud gedrag).
+// - DRV:    handmatig rijden (zie de instellingen-app).
+// - EEPROM-versie 3; opgeslagen instellingen van de evaluatiecode
+//   (versie 1) worden overgenomen (SPEED, KP, ... blijven behouden).
 // ============================================================
 
 
@@ -71,7 +77,7 @@ SoftwareSerial bluetooth(7, 8);  // RX, TX
 // ============================================================
 
 const uint32_t EEPROM_MAGIC = 0x4C463031UL;
-const uint16_t SETTINGS_VERSION = 2;
+const uint16_t SETTINGS_VERSION = 3;
 
 struct Settings
 {
@@ -95,6 +101,10 @@ struct Settings
   uint16_t lostMs;       // zoektijd na lijnverlies [ms], 0 = meteen stoppen
   int16_t searchSpeed;   // PWM buitenwiel tijdens zoeken
   int16_t backMax;       // max. PWM achteruit voor het binnenwiel, 0 = nooit
+
+  // Nieuw in versie 3
+  uint8_t wideCount;     // vanaf zoveel zwarte sensoren: lijn ligt langs de balk, 0 = uit
+  float diff;            // deel van de correctie voor het buitenwiel (0.5 = oud gedrag)
 
   uint16_t checksum;
 };
@@ -144,6 +154,7 @@ const unsigned long CALIBRATION_MS = 5000;
 
 bool running = false;
 bool lineDetected = false;
+int blackCount = 0;          // aantal sensoren dat zwart ziet (versie 3)
 
 int sensorRaw[8];
 int sensorNormalized[8];
@@ -227,6 +238,10 @@ void setDefaultSettings()
   settings.lostMs = 300;
   settings.searchSpeed = 60;
   settings.backMax = 60;
+
+  // Nieuw in versie 3
+  settings.wideCount = 4;   // voorstel, af te stellen (0 = uit)
+  settings.diff = 0.5f;     // 0.5 = zelfde gedrag als de evaluatiecode
 }
 
 
@@ -307,6 +322,12 @@ bool validSettings(const Settings &data)
     return false;
 
   if (data.backMax < 0 || data.backMax > 255)
+    return false;
+
+  if (data.wideCount == 1 || data.wideCount == 2 || data.wideCount > 8)
+    return false;
+
+  if (isnan(data.diff) || data.diff < 0 || data.diff > 1)
     return false;
 
   return true;
@@ -562,6 +583,7 @@ void stopRobot()
 void readSensors()
 {
   lineDetected = false;
+  blackCount = 0;
 
   for (int i = 0; i < 8; i++)
   {
@@ -573,6 +595,7 @@ void readSensors()
     if (raw >= settings.blackThreshold)
     {
       lineDetected = true;
+      blackCount++;
     }
 
     // Genormaliseerde waarde bepalen
@@ -782,6 +805,12 @@ void showSettings(Stream &port)
 
   port.print(F("BACK="));
   port.println(settings.backMax);
+
+  port.print(F("WIDE="));
+  port.println(settings.wideCount);
+
+  port.print(F("DIFF="));
+  port.println(settings.diff, 2);
 
   port.print(F("RUNNING="));
   port.println(running ? 1 : 0);
@@ -1236,6 +1265,29 @@ void processCommand(char *command, Stream &port)
     settings.backMax = (int)value;
   }
 
+  else if (strcmp(name, "WIDE") == 0)
+  {
+    if (value != (int)value || value < 0 || value > 8 ||
+        value == 1 || value == 2)
+    {
+      port.println(F("WIDE = 0 (UIT) OF 3..8"));
+      return;
+    }
+
+    settings.wideCount = (uint8_t)value;
+  }
+
+  else if (strcmp(name, "DIFF") == 0)
+  {
+    if (value < 0 || value > 1)
+    {
+      port.println(F("DIFF MOET 0..1 ZIJN"));
+      return;
+    }
+
+    settings.diff = value;
+  }
+
   else
   {
     port.println(F("ONBEKENDE PARAMETER"));
@@ -1445,9 +1497,36 @@ void controlCycle()
   // Alleen als de lijn duidelijk aan de zijkant zit (buitenste
   // 2 sensoren aan elke kant). Verdwijnt de lijn vanuit het
   // midden, dan is de kant onbekend en stopt de robot zoals vroeger.
-  if (error > 1500.0f) lastSide = 1;
-  else if (error < -1500.0f) lastSide = -1;
-  else lastSide = 0;
+  //
+  // Versie 3: zien WIDE of meer sensoren zwart, dan ligt de lijn
+  // (bijna) langs de sensorbalk, bv. in een krappe 180-gradenbocht
+  // waar de balk ver voor de wielen zit. Het gewogen gemiddelde
+  // geeft dan "midden" en de robot zou rechtdoor rijden. Kwam de
+  // lijn van de zijkant (lastSide bekend), dan blijft de robot
+  // ter plaatse naar die kant draaien. Kwam ze vanuit het midden
+  // (bv. een kruising), dan gewoon verder met de PID.
+  bool wide = settings.wideCount > 0 &&
+              blackCount >= settings.wideCount;
+
+  if (!wide)
+  {
+    if (error > 1500.0f) lastSide = 1;
+    else if (error < -1500.0f) lastSide = -1;
+    else lastSide = 0;
+  }
+  else if (lastSide != 0)
+  {
+    int outer = settings.searchSpeed;
+    int inner = -min(settings.backMax, settings.searchSpeed);
+
+    if (lastSide > 0)
+      setMotors(outer, inner);
+    else
+      setMotors(inner, outer);
+
+    previousError = error;     // geen D-sprong bij het verlaten
+    return;
+  }
 
 
   // ----------------------------------------------------------
@@ -1484,11 +1563,26 @@ void controlCycle()
   // rechts = basis - correctie
   // ----------------------------------------------------------
 
-  int leftSpeed =
-    settings.baseSpeed + (int)correction;
+  // Versie 3: DIFF verdeelt de correctie over buiten- en binnenwiel.
+  // Het verschil tussen beide wielen blijft 2 x correctie, zoals
+  // vroeger. DIFF 0.5: links = basis + c, rechts = basis - c (oud).
+  // DIFF 0.2: buitenwiel + 0.4 c, binnenwiel - 1.6 c (remt in bochten).
+  float outerPart = 2.0f * settings.diff * correction;
+  float innerPart = 2.0f * (1.0f - settings.diff) * correction;
 
-  int rightSpeed =
-    settings.baseSpeed - (int)correction;
+  int leftSpeed;
+  int rightSpeed;
+
+  if (correction >= 0)
+  {
+    leftSpeed = settings.baseSpeed + (int)outerPart;
+    rightSpeed = settings.baseSpeed - (int)innerPart;
+  }
+  else
+  {
+    leftSpeed = settings.baseSpeed + (int)innerPart;
+    rightSpeed = settings.baseSpeed - (int)outerPart;
+  }
 
 
   // Versie 2: het binnenwiel mag tot -BACK achteruit

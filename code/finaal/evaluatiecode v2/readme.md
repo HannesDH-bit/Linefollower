@@ -1,40 +1,73 @@
 # Evaluatiecode versie 2: scherpe bochten
 
-Kopie van de [evaluatiecode](../versie%20evaluatie/readme.md) met twee toevoegingen voor scherpe bochten. De oorspronkelijke evaluatiecode blijft ongewijzigd in `versie evaluatie`.
+Kopie van de [evaluatiecode](../versie%20evaluatie/readme.md) met aanpassingen voor de krappe 180°-bocht, en een commando om handmatig te rijden. De oorspronkelijke evaluatiecode blijft ongewijzigd in `versie evaluatie`.
 
-Sketch: [hoofdcode_v2/hoofdcode_v2.ino](hoofdcode_v2/hoofdcode_v2.ino). Compileert zonder waarschuwingen (15,7 kB flash, 660 B RAM).
+Sketch: [hoofdcode_v2/hoofdcode_v2.ino](hoofdcode_v2/hoofdcode_v2.ino). Compileert zonder waarschuwingen (16,5 kB flash, 677 B RAM).
 
 ## Probleem (vastgesteld op de baan, 2026-12-06)
-In de scherpste bocht (180°) stopte de robot telkens met de melding `LIJN VERLOREN`. Dat gebeurde met deze instellingen: SPEED 50, KP 0,04, KD 0,00002, MAX 110, TH 150, CYCLE 5. Met MAX 180 en KP 0,03 ging het slechter.
+In de krapste bocht (180°, onderaan het testparcours) verliet de robot telkens de lijn. De app meldde `LIJN VERLOREN`. Dat gebeurde met deze instellingen: SPEED 50, KP 0,04, KD 0,00002, MAX 110, TH 150, CYCLE 5. Met MAX 180 en KP 0,03 ging het slechter.
 
-Oorzaak in de code:
-1. Zodra geen enkele sensor nog zwart ziet, stopt de evaluatiecode **meteen**. In een scherpe bocht schuift de lijn even onder de sensorbalk uit.
-2. Het binnenwiel kan niet achteruit (minimum 0). De robot draait dus hoogstens rond het stilstaande binnenwiel.
+Op foto's van de robot in die bocht is te zien dat de sensorbalk **evenwijdig met de lijn** komt te liggen. De balk zit ver voor de wielen, en de bocht is ongeveer even krap als de afstand tussen de wielas en de balk. Om de balk op de lijn te houden moet de robot daar dus bijna ter plaatse draaien. Dan ligt de lijn langs de balk.
 
-## Wat versie 2 doet
+Oorzaken in de evaluatiecode:
+1. Liggen veel sensoren tegelijk op zwart, dan geeft het gewogen gemiddelde ongeveer **het midden**. De robot denkt dan dat hij rechtdoor moet en rijdt de bocht uit.
+2. Zodra geen enkele sensor nog zwart ziet, stopt de code **meteen**.
+3. Het binnenwiel kan niet achteruit (minimum 0).
+4. De correctie wordt 50/50 verdeeld: het buitenwiel **versnelt** in de bocht even sterk als het binnenwiel vertraagt.
+
+## Nieuwe parameters
 | parameter | betekenis | voorstel (nog af te stellen) | oud gedrag |
 |---|---|---|---|
+| `WIDE` | vanaf zoveel zwarte sensoren ligt de lijn langs de balk; 0 = uit, 3–8 | 4 | `WIDE=0` |
+| `DIFF` | deel van de correctie voor het buitenwiel, 0–1 | 0,5 | `DIFF=0.5` |
 | `LOST` | zoektijd na lijnverlies [ms], 0–2000 | 300 | `LOST=0` |
-| `SEARCH` | PWM van het buitenwiel tijdens het zoeken, 0–255 | 60 | – |
+| `SEARCH` | PWM van het buitenwiel bij draaien ter plaatse (WIDE en LOST) | 60 | – |
 | `BACK` | max. PWM achteruit voor het binnenwiel, 0–255 | 60 | `BACK=0` |
 
-- **Zoeken na lijnverlies:** zat de lijn het laatst duidelijk aan de zijkant (fout groter dan 1500, dus onder de 2 buitenste sensoren), dan draait de robot `LOST` ms verder naar die kant. Het buitenwiel draait dan op `SEARCH`, het binnenwiel achteruit op −min(`BACK`, `SEARCH`). Ziet een sensor de lijn terug, dan neemt de PID het meteen weer over. Is de lijn na `LOST` ms niet terug, of verdween ze vanuit het midden, dan stopt de robot zoals vroeger met `LIJN VERLOREN`.
-- **Achteruit in scherpe bochten:** de PID-uitgang van het binnenwiel wordt begrensd op −`BACK` in plaats van 0. Zo kan de robot ter plaatse draaien.
+Met `WIDE=0`, `DIFF=0.5`, `LOST=0` en `BACK=0` rijdt de robot exact zoals de evaluatiecode.
+
+### Wat de code doet
+- **Lijn langs de balk (`WIDE`):** de robot onthoudt aan welke kant de lijn het laatst duidelijk lag (fout groter dan 1500, dus onder de 2 buitenste sensoren aan een kant). Zien daarna `WIDE` of meer sensoren tegelijk zwart, dan draait de robot ter plaatse verder naar die kant. Het buitenwiel draait dan op `SEARCH`, het binnenwiel achteruit op −min(`BACK`, `SEARCH`). Zodra minder sensoren zwart zien, neemt de PID het weer over.
+  - Kwam de lijn vanuit het midden, zoals bij een kruising, dan is de kant onbekend en rijdt de robot gewoon verder met de PID (rechtdoor).
+- **`DIFF`, zoals in de HOGENT-template en bij Victor De Volder:** het verschil tussen beide wielen blijft 2 × correctie, net als vroeger. `DIFF` bepaalt hoe dat verschil verdeeld wordt:
+  - buitenwiel = basis + 2·`DIFF`·c, binnenwiel = basis − 2·(1−`DIFF`)·c;
+  - `DIFF 0.5`: ±c, zoals vroeger;
+  - `DIFF 0.2`: het buitenwiel krijgt +0,4 c en het binnenwiel −1,6 c. De robot **remt af** in bochten in plaats van te versnellen.
+- **Zoeken na lijnverlies (`LOST`):** zat de lijn het laatst aan de zijkant, dan draait de robot `LOST` ms ter plaatse verder naar die kant. Komt de lijn niet terug, of verdween ze vanuit het midden, dan stopt de robot met `LIJN VERLOREN`.
+- **Achteruit (`BACK`):** het binnenwiel mag tot −`BACK`.
   - Linkermotor achteruit: IN4 (D2) LOW en PWM op IN3 (D3). **Op D2 wordt nooit analogWrite gebruikt.** In deze richting werkt de DRV8833 met fast decay.
   - Rechtermotor achteruit: IN2 (D5) LOW en PWM op IN1 (D6).
 - **Handmatig rijden:** commando `DRV <links> <rechts>` (−255…255, negatief = achteruit, begrensd op MAX). Een rijdende robot stopt eerst. **Veiligheid:** komt er 400 ms geen nieuw `DRV`-commando binnen, dan stoppen de motoren vanzelf (bv. als Bluetooth wegvalt). Bij succes stuurt de robot geen antwoord, om Bluetooth niet te belasten. De [instellingen-app](../../app/readme.md) gebruikt dit voor de pijltjesknoppen.
-- **EEPROM:** versie 2 van de instellingen. Je opgeslagen instellingen uit de evaluatiecode (SPEED, KP, …) worden bij het opstarten overgenomen. De nieuwe parameters krijgen dan de voorstelwaarden. Klik daarna op *Bewaren in EEPROM* om alles in het nieuwe formaat op te slaan.
+- **EEPROM:** versie 3. Opgeslagen instellingen van de evaluatiecode (versie 1) worden bij het opstarten overgenomen. De nieuwe parameters krijgen dan de voorstelwaarden. Instellingen die met een eerdere v2-upload bewaard werden, worden niet overgenomen (standaardwaarden). Klik na het afstellen op *Bewaren in EEPROM*.
 - Al het andere (commando's, kalibratie, knop, LED, Bluetooth) is gelijk aan de evaluatiecode.
 
+## Instellingen van Victor De Volder omgerekend
+Bron: [Gebruikshandleiding linefollower.pdf](https://github.com/VictorDeVolder/Linefollower/tree/main/gebruiksaanwijzing), stap 6: cycle 2000 µs, power 145, diff 0,20, kp 10, ki 0,20, kd 0,40 (gemiddeld 0,774 m/s).
+
+Victor rekent de fout in mm. Het verschil tussen de wielen is daar 1 × output. In deze code is de fout in posities (1000 per sensor = 9,525 mm), en het verschil tussen de wielen is 2 × correctie. Omrekening: KP = kp × 0,009525 / 2.
+
+| Victor | deze code |
+|---|---|
+| kp 10 PWM/mm | KP ≈ 0,048 |
+| kd 0,40 PWM/(mm/s) | KD ≈ 0,0019 |
+| ki 0,20 | KI ≈ 0,001 (de I-term is in deze code beperkt; begin met 0) |
+| diff 0,20 | DIFF 0,2 |
+| power 145 | SPEED: begin lager (bv. 70) |
+| cycle 2000 µs | CYCLE 2 ms is mogelijk; begin met 5 |
+
+Victors robot heeft andere motoren: 9 V, 30:1, rechtstreeks op de batterij. Deze robot heeft 6 V-motoren via de converter op 6 V. Dezelfde PWM geeft dus niet dezelfde snelheid.
+
 ## Afstellen
-De [instellingen-app](../../app/readme.md) toont `LOST`, `SEARCH` en `BACK` automatisch.
+De [instellingen-app](../../app/readme.md) toont de nieuwe parameters automatisch.
 
 1. Upload `hoofdcode_v2.ino` (Arduino IDE, *ATmega328P (Old Bootloader)*). Bij het opstarten kalibreert de robot 5 s, zoals vroeger.
-2. Verbind met de app. Je vorige waarden zouden er nog moeten staan; kijk dat na.
-3. Test de 180°-bocht:
-   - **draait te traag terug of stopt nog:** `LOST` hoger (500), daarna `SEARCH` hoger (80);
-   - **schiet voorbij en zoekt aan de verkeerde kant:** `SEARCH` lager;
-   - **slingert op rechte stukken:** `BACK` lager (30). Met `BACK=0` en `LOST=0` rijdt de robot weer exact zoals de evaluatiecode.
-4. Klik op *Bewaren in EEPROM* als het goed rijdt.
+2. Verbind met de app. Kijk na of je vorige waarden er nog staan.
+3. Voorstel om mee te beginnen: `DIFF 0.2`, `KP 0.045`, `KD 0.002`, `KI 0`, `SPEED 60`, `MAX 200`, `WIDE 4`, `BACK 60`, `SEARCH 60`, `LOST 300`.
+4. Test de 180°-bocht:
+   - **rijdt nog rechtdoor de bocht uit:** `WIDE` lager (3);
+   - **draait ook op gewone stukken ineens ter plaatse:** `WIDE` hoger (5 of 6);
+   - **draait te traag rond in de bocht:** `SEARCH` hoger (80);
+   - **slingert op rechte stukken:** `KD` hoger of `KP` lager.
+5. Verhoog `SPEED` stap voor stap. Klik op *Bewaren in EEPROM* als het goed rijdt.
 
 **Status:** gecompileerd, **nog niet getest op de robot**. De voorstelwaarden zijn een startpunt, geen meting.
