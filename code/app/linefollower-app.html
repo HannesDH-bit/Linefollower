@@ -507,7 +507,10 @@ function writeRaw(cmd) {
 function driveTick() {
   const [l, r] = driveVector();
   $("wheels").textContent = "links " + l + "   rechts " + r;
-  writeRaw("DRV " + l + " " + r);
+  // Getest op de robot (2026-12-06): met "DRV links rechts" draaide de
+  // robot de verkeerde kant op. De motor die de firmware "links" noemt,
+  // is fysiek het rechterwiel. Daarom omgewisseld versturen.
+  writeRaw("DRV " + r + " " + l);
   if (l === 0 && r === 0) { clearInterval(driveTimer); driveTimer = null; }
 }
 
