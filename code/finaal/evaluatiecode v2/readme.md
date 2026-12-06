@@ -4,7 +4,7 @@
 
 Kopie van de [evaluatiecode](../versie%20evaluatie/readme.md) met aanpassingen voor de krappe 180°-bocht, en een commando om handmatig te rijden. De oorspronkelijke evaluatiecode blijft ongewijzigd in `versie evaluatie`.
 
-Sketch: [hoofdcode_v2/hoofdcode_v2.ino](hoofdcode_v2/hoofdcode_v2.ino). Compileert zonder waarschuwingen (17,1 kB flash, 687 B RAM). **Getest op de robot:** zie onderaan.
+Sketch: [hoofdcode_v2/hoofdcode_v2.ino](hoofdcode_v2/hoofdcode_v2.ino). Compileert zonder waarschuwingen (17,4 kB flash, 694 B RAM). **Getest op de robot:** zie onderaan.
 
 ## Probleem (vastgesteld op de baan, 2026-12-06)
 In de krapste bocht (180°, onderaan het testparcours) verliet de robot telkens de lijn. De app meldde `LIJN VERLOREN`. Dat gebeurde met deze instellingen: SPEED 50, KP 0,04, KD 0,00002, MAX 110, TH 150, CYCLE 5. Met MAX 180 en KP 0,03 ging het slechter.
@@ -26,8 +26,9 @@ Oorzaken in de evaluatiecode:
 | `SEARCH` | PWM van het buitenwiel bij draaien ter plaatse (WIDE en LOST) | 60 | – |
 | `BACK` | max. PWM achteruit voor het binnenwiel, 0–255 | 60 | `BACK=0` |
 | `FAST` | extra PWM op rechte stukken, 0–150 | 0 (uit) | `FAST=0` |
+| `BRAKE` | 1 = rechtermotor vooruit aangestuurd zoals de linkermotor | 0 (uit) | `BRAKE=0` |
 
-Met `WIDE=0`, `DIFF=0.5`, `LOST=0`, `BACK=0` en `FAST=0` rijdt de robot exact zoals de evaluatiecode.
+Met `WIDE=0`, `DIFF=0.5`, `LOST=0`, `BACK=0`, `FAST=0` en `BRAKE=0` rijdt de robot exact zoals de evaluatiecode.
 
 ### Wat de code doet
 - **Lijn langs de balk (`WIDE`):** de robot onthoudt aan welke kant de lijn het laatst duidelijk lag (fout groter dan 1500, dus onder de 2 buitenste sensoren aan een kant). Zien daarna `WIDE` of meer sensoren tegelijk zwart, dan draait de robot ter plaatse verder naar die kant. Het buitenwiel draait dan op `SEARCH`, het binnenwiel achteruit op −min(`BACK`, `SEARCH`). Zodra minder sensoren zwart zien, neemt de PID het weer over.
@@ -41,8 +42,9 @@ Met `WIDE=0`, `DIFF=0.5`, `LOST=0`, `BACK=0` en `FAST=0` rijdt de robot exact zo
   - Linkermotor achteruit: IN4 (D2) LOW en PWM op IN3 (D3). **Op D2 wordt nooit analogWrite gebruikt.** In deze richting werkt de DRV8833 met fast decay.
   - Rechtermotor achteruit: IN2 (D5) LOW en PWM op IN1 (D6).
 - **Sneller op rechte stukken (`FAST`):** ligt de lijn minder dan 1 sensor naast het midden (fout < 1000), dan krijgt SPEED extra PWM: volledig `FAST` als de lijn precies in het midden ligt, niets bij 1 sensor ernaast. De extra snelheid bouwt geleidelijk op (ongeveer 300 ms), zodat de robot alleen op een echt recht stuk versnelt. Ze valt meteen weg zodra de lijn uit het midden gaat (begin van een bocht). Let op: SPEED + `FAST` wordt nog begrensd door `MAX`.
+- **Gelijke aansturing (`BRAKE`):** vooruit werkt de linkermotor met slow decay (D2 heeft geen PWM) en de rechtermotor met fast decay. Bij dezelfde PWM draaien ze daardoor niet even snel, vooral bij lage snelheid. Vastgesteld op de robot: 9 tegen 12 toeren om zijn as in 10 s, terwijl beide motoren achteruit (allebei fast decay) ongeveer even snel draaien. Met `BRAKE=1` krijgt de rechtermotor vooruit ook slow decay: IN2 (D5) HIGH en omgekeerde PWM op IN1 (D6). *Links* en *rechts* zijn hier de namen in de code. **Nog te testen op de robot.** De beste tijd (16,58 s) is gereden met het gedrag van `BRAKE=0`.
 - **Handmatig rijden:** commando `DRV <links> <rechts>` (−255…255, negatief = achteruit, begrensd op MAX). Een rijdende robot stopt eerst. **Veiligheid:** komt er 400 ms geen nieuw `DRV`-commando binnen, dan stoppen de motoren vanzelf (bv. als Bluetooth wegvalt). Bij succes stuurt de robot geen antwoord, om Bluetooth niet te belasten. De [instellingen-app](../../app/readme.md) gebruikt dit voor de pijltjesknoppen.
-- **EEPROM:** versie 4. Bewaarde instellingen van de vorige versie (versie 3, met WIDE en DIFF) en van de evaluatiecode (versie 1) worden bij het opstarten overgenomen. Nieuwe parameters krijgen hun standaardwaarde. Een controle bij het compileren (`static_assert`) bewaakt dat de oude velden op dezelfde plaats blijven. Klik na het afstellen op *Bewaren in EEPROM*.
+- **EEPROM:** versie 5. Bewaarde instellingen van de vorige versies (3 en 4) en van de evaluatiecode (versie 1) worden bij het opstarten overgenomen. Nieuwe parameters krijgen hun standaardwaarde. Een controle bij het compileren (`static_assert`) bewaakt dat de oude velden op dezelfde plaats blijven. Klik na het afstellen op *Bewaren in EEPROM*.
 - Al het andere (commando's, kalibratie, knop, LED, Bluetooth) is gelijk aan de evaluatiecode.
 
 ## Instellingen van Victor De Volder omgerekend

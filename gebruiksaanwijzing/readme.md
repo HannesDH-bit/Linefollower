@@ -67,6 +67,7 @@ Deze commando's horen bij de definitieve code, [evaluatiecode v2](../code/finaal
 | `SEARCH` | 0–255 | 60 | PWM van het buitenwiel bij het ter plaatse draaien |
 | `BACK` | 0–255 | 60 | hoogste PWM achteruit van het binnenwiel |
 | `FAST` | 0–150 | 0 | extra PWM op rechte stukken |
+| `BRAKE` | 0/1 | 0 | 1 = beide motoren vooruit op dezelfde manier aangestuurd |
 | `REV` | 0/1 | 0 | stuurrichting omkeren |
 | `DEBUG` | 0/1 | 0 | meetwaarden tonen via USB |
 
@@ -81,9 +82,9 @@ De robot kalibreert **bij elke start**: 2 seconden na het inschakelen, gedurende
 ### settings
 De robot rijdt het snelst met deze parameters (3 toeren van 4144 mm in 16,58 s, zie [parcours](../parcours/readme.md)):
 
-| SPEED | KP | KI | KD | MAX | TH | CYCLE | DIFF | WIDE | LOST | SEARCH | BACK | FAST | gemiddelde snelheid |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 120 | 0,045 | 0 | 0,005 | 255 | 150 | 3 | 0,30 | 3 | 600 | 100 | 60 | 70 | **0,75 m/s** |
+| SPEED | KP | KI | KD | MAX | TH | CYCLE | DIFF | WIDE | LOST | SEARCH | BACK | FAST | BRAKE | gemiddelde snelheid |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 120 | 0,045 | 0 | 0,005 | 255 | 150 | 3 | 0,30 | 3 | 600 | 100 | 60 | 70 | 0 | **0,75 m/s** |
 
 Dit zijn niet de standaardwaarden in de code. Stel ze één keer in met de app en klik op *Bewaren in EEPROM*.
 

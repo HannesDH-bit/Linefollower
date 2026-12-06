@@ -40,8 +40,11 @@
 // - DRV:    handmatig rijden (zie de instellingen-app).
 // - FAST:   extra PWM op rechte stukken (lijn in het midden),
 //           geleidelijk opgebouwd, meteen weg in een bocht.
-// - EEPROM-versie 4; opgeslagen instellingen van versie 3 en van
-//   de evaluatiecode (versie 1) worden overgenomen.
+// - BRAKE:  1 = rechtermotor vooruit ook met slow decay, net als de
+//           linkermotor (beide remmen tussen de pulsen).
+//           0 = oud gedrag (rechts fast decay).
+// - EEPROM-versie 5; opgeslagen instellingen van versie 3 en 4 en
+//   van de evaluatiecode (versie 1) worden overgenomen.
 // ============================================================
 
 
@@ -79,7 +82,7 @@ SoftwareSerial bluetooth(7, 8);  // RX, TX
 // ============================================================
 
 const uint32_t EEPROM_MAGIC = 0x4C463031UL;
-const uint16_t SETTINGS_VERSION = 4;
+const uint16_t SETTINGS_VERSION = 5;
 
 struct Settings
 {
@@ -111,35 +114,21 @@ struct Settings
   // Nieuw in versie 4
   int16_t fastBoost;     // extra PWM op rechte stukken (lijn in het midden), 0 = uit
 
+  // Nieuw in versie 5
+  uint8_t brake;         // 1 = rechtermotor vooruit met slow decay (zoals links), 0 = oud gedrag
+
   uint16_t checksum;
 };
 
-// Opbouw van versie 3, om afgestelde v3-instellingen over te nemen.
-struct SettingsV3
-{
-  uint32_t magic;
-  uint16_t version;
-  int16_t baseSpeed;
-  int16_t maxSpeed;
-  float kp;
-  float ki;
-  float kd;
-  int16_t blackThreshold;
-  uint16_t cycleMs;
-  uint8_t debug;
-  uint8_t reverseSteering;
-  uint16_t lostMs;
-  int16_t searchSpeed;
-  int16_t backMax;
-  uint8_t wideCount;
-  float diff;
-  uint16_t checksum;
-};
+// Versie 3 en 4 hebben dezelfde velden op dezelfde plaats, maar
+// stoppen vroeger. Hun checksum staat waar nu het eerste nieuwe
+// veld begint: FAST (versie 3) en BRAKE (versie 4).
+const size_t SIZE_V3 = offsetof(Settings, fastBoost);
+const size_t SIZE_V4 = offsetof(Settings, brake);
 
-// Controle bij het compileren: de velden van versie 3 liggen op
-// dezelfde plaats als in versie 4 (FAST staat net na DIFF).
-static_assert(offsetof(Settings, fastBoost) == offsetof(SettingsV3, checksum),
-              "SettingsV3 past niet op Settings");
+// Controle bij het compileren: deze plaatsen mogen niet verschuiven.
+static_assert(SIZE_V3 == 39 && SIZE_V4 == 41,
+              "Opbouw van Settings is veranderd");
 
 // Opbouw van versie 1 (evaluatiecode), alleen om oude
 // EEPROM-instellingen over te nemen.
@@ -278,6 +267,9 @@ void setDefaultSettings()
 
   // Nieuw in versie 4
   settings.fastBoost = 0;   // uit; zelfde gedrag als versie 3
+
+  // Nieuw in versie 5
+  settings.brake = 0;       // uit; zelfde gedrag als versie 4
 }
 
 
@@ -285,12 +277,10 @@ void setDefaultSettings()
 // EEPROM-CHECKSUM
 // ============================================================
 
-uint16_t calculateChecksum(const Settings &data)
+// count = aantal bytes voor het veld 'checksum'
+uint16_t calculateChecksum(const Settings &data, size_t count)
 {
   const byte *bytes = (const byte *)&data;
-
-  const size_t count =
-    offsetof(Settings, checksum);
 
   uint16_t result = 0xA55A;
 
@@ -320,7 +310,7 @@ bool validSettings(const Settings &data)
   if (data.version != SETTINGS_VERSION)
     return false;
 
-  if (data.checksum != calculateChecksum(data))
+  if (data.checksum != calculateChecksum(data, offsetof(Settings, checksum)))
     return false;
 
   if (data.baseSpeed < 0 || data.baseSpeed > 255)
@@ -369,6 +359,9 @@ bool validSettings(const Settings &data)
   if (data.fastBoost < 0 || data.fastBoost > 150)
     return false;
 
+  if (data.brake > 1)
+    return false;
+
   return true;
 }
 
@@ -382,9 +375,44 @@ void saveSettings()
   settings.magic = EEPROM_MAGIC;
   settings.version = SETTINGS_VERSION;
 
-  settings.checksum = calculateChecksum(settings);
+  settings.checksum = calculateChecksum(settings, offsetof(Settings, checksum));
 
   EEPROM.put(0, settings);
+}
+
+
+// ============================================================
+// INSTELLINGEN VAN VERSIE 3 OF 4 OVERNEMEN
+//
+// size = aantal bytes voor de checksum in die versie.
+// De nieuwere velden houden hun standaardwaarde.
+// ============================================================
+
+bool migrateSettings(uint16_t version, size_t size)
+{
+  Settings migrated = settings;
+  byte *bytes = (byte *)&migrated;
+
+  for (size_t i = 0; i < size; i++)
+  {
+    bytes[i] = EEPROM.read(i);
+  }
+
+  uint16_t storedChecksum;
+  EEPROM.get(size, storedChecksum);
+
+  if (migrated.version != version ||
+      storedChecksum != calculateChecksum(migrated, size))
+    return false;
+
+  migrated.version = SETTINGS_VERSION;
+  migrated.checksum = calculateChecksum(migrated, offsetof(Settings, checksum));
+
+  if (!validSettings(migrated))
+    return false;
+
+  settings = migrated;
+  return true;
 }
 
 
@@ -404,36 +432,11 @@ bool loadSettings()
     return true;
   }
 
-  // Instellingen van versie 3 overnemen: zelfde velden, FAST nieuw.
-  SettingsV3 v3;
-
-  EEPROM.get(0, v3);
-
-  if (v3.magic == EEPROM_MAGIC && v3.version == 3)
+  // Instellingen van een vorige v2-versie overnemen.
+  if (migrateSettings(4, SIZE_V4) ||
+      migrateSettings(3, SIZE_V3))
   {
-    const byte *b3 = (const byte *)&v3;
-    uint16_t s3 = 0xA55A;
-
-    for (size_t i = 0; i < offsetof(SettingsV3, checksum); i++)
-    {
-      s3 = (uint16_t)((s3 << 5) | (s3 >> 11));
-      s3 ^= b3[i];
-    }
-
-    if (s3 == v3.checksum)
-    {
-      Settings migrated = settings;   // FAST: standaardwaarde
-
-      memcpy(&migrated, &v3, offsetof(SettingsV3, checksum));
-      migrated.version = SETTINGS_VERSION;
-      migrated.checksum = calculateChecksum(migrated);
-
-      if (validSettings(migrated))
-      {
-        settings = migrated;
-        return true;
-      }
-    }
+    return true;
   }
 
   // Oude instellingen van de evaluatiecode (versie 1) overnemen.
@@ -471,7 +474,7 @@ bool loadSettings()
   migrated.reverseSteering = old.reverseSteering;
   migrated.magic = EEPROM_MAGIC;
   migrated.version = SETTINGS_VERSION;
-  migrated.checksum = calculateChecksum(migrated);
+  migrated.checksum = calculateChecksum(migrated, offsetof(Settings, checksum));
 
   if (!validSettings(migrated))
     return false;
@@ -558,6 +561,17 @@ void setRightMotor(int speedMotor)
   {
     digitalWrite(M2_IN2, LOW);
     digitalWrite(M2_IN1, LOW);
+  }
+  else if (speedMotor > 0 && settings.brake)
+  {
+    // Versie 5, BRAKE=1: slow decay, net als de linkermotor.
+    // IN2 HIGH, omgekeerde PWM op IN1 (D6).
+    digitalWrite(M2_IN2, HIGH);
+
+    analogWrite(
+      M2_IN1,
+      255 - speedMotor
+    );
   }
   else if (speedMotor > 0)
   {
@@ -886,6 +900,9 @@ void showSettings(Stream &port)
 
   port.print(F("FAST="));
   port.println(settings.fastBoost);
+
+  port.print(F("BRAKE="));
+  port.println(settings.brake);
 
   port.print(F("RUNNING="));
   port.println(running ? 1 : 0);
@@ -1373,6 +1390,17 @@ void processCommand(char *command, Stream &port)
     }
 
     settings.fastBoost = (int)value;
+  }
+
+  else if (strcmp(name, "BRAKE") == 0)
+  {
+    if (value != 0 && value != 1)
+    {
+      port.println(F("BRAKE = 0 OF 1"));
+      return;
+    }
+
+    settings.brake = (uint8_t)value;
   }
 
   else
