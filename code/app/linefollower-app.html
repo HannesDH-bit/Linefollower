@@ -157,6 +157,10 @@ const PARAMS = {
     { n: "CYCLE", min: 3,  max: 30,  step: 1,     int: true, d: "cyclustijd [ms]" },
     { n: "DEBUG", min: 0,  max: 1,   step: 1,     int: true, d: "debuguitvoer (0/1)" },
     { n: "REV",   min: 0,  max: 1,   step: 1,     int: true, d: "stuurrichting omkeren (0/1)" },
+    // alleen in evaluatiecode v2 (code/finaal/evaluatiecode v2)
+    { n: "LOST",   min: 0, max: 2000, step: 50, int: true, d: "v2: zoektijd na lijnverlies [ms], 0 = meteen stoppen" },
+    { n: "SEARCH", min: 0, max: 255,  step: 5,  int: true, d: "v2: PWM buitenwiel tijdens zoeken" },
+    { n: "BACK",   min: 0, max: 255,  step: 5,  int: true, d: "v2: max. PWM achteruit binnenwiel, 0 = nooit" },
   ],
 };
 const MODE_NAME = { finaal: "finale code", eval: "evaluatiecode" };
