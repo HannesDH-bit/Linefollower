@@ -71,12 +71,13 @@ De [instellingen-app](../../app/readme.md) toont de nieuwe parameters automatisc
 5. Verhoog `SPEED` stap voor stap. Klik op *Bewaren in EEPROM* als het goed rijdt.
 
 ## Test op de robot (2026-12-06)
-Met deze instellingen **blijft de robot in de krappe 180°-bocht op de lijn** (vastgesteld door de bouwer op het testparcours; daarna bewaard in EEPROM en gecontroleerd met `SHOW`):
+Met deze instellingen **blijft de robot in de krappe 180°-bocht op de lijn**. Eerst met SPEED 50, daarna ook met SPEED 75 en KD 0,002 (vastgesteld door de bouwer op het testparcours; daarna bewaard in EEPROM en gecontroleerd met `SHOW`):
 
 | SPEED | KP | KI | KD | MAX | TH | CYCLE | DIFF | WIDE | LOST | SEARCH | BACK |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 50 | 0,03 | 0 | 0 | 180 | 150 | 5 ms | 0,5 | 4 | 300 | 60 | 60 |
+| 75 | 0,03 | 0 | 0,002 | 180 | 150 | 5 ms | 0,5 | 4 | 300 | 60 | 60 |
 
 DIFF staat hier nog op 0,5 (oud gedrag). De oplossing kwam dus van `WIDE` (ter plaatse draaien als de lijn langs de balk ligt), samen met `BACK` en `LOST`. Met de evaluatiecode (zonder deze parameters) verliet de robot de bocht telkens.
 
-Nog niet gemeten: rondetijd en gemiddelde snelheid met deze code. Nog niet getest: de omgerekende waarden van Victor (KP 0,048, KD 0,002, DIFF 0,2) en hogere snelheden.
+Nog niet gemeten: rondetijd en gemiddelde snelheid met deze code. Nog niet getest: DIFF 0,2 en KP 0,048 (omgerekende waarden van Victor), en SPEED boven 75.
