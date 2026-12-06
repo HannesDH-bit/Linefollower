@@ -6,12 +6,6 @@
 
 Het schema is getekend op basis van de bedrading van de gebouwde robot (perfboard), in de stijl van een EDA-schema: pinnummers van de Nano (1-30), draden waar de onderdelen naast elkaar liggen, en netlabels (BT_TX, D8_TX, D10, D12, IN1-IN4) en voedingssymbolen (VBAT, VMOT, +5V, GND) voor de rest. Gelijke netlabels zijn met elkaar verbonden. Een blauw kruis betekent: pin niet aangesloten. De noten en het titelblok staan op het schema zelf.
 
-> **Status EasyEDA-bestand:** [easyeda_linefollower_planB.json](easyeda_linefollower_planB.json) bevat momenteel alleen 5 losse symbolen (DRV8833, QTR-8A, HC-06, 18650-X2S en een *Arduino Pro Micro*), **zonder verbindingen**. Om dat bestand af te werken:
-> 1. Vervang het Pro Micro-symbool door een **Arduino Nano**.
-> 2. Voeg de DSN-MINI-360, de schakelaar, de drukknop, de LED en R1–R4 toe.
-> 3. Leg de verbindingen volgens de netlijst hieronder.
-> 4. Exporteer naar PDF (*File > Export > PDF*) en zet die in deze map.
-
 ## Netlijst
 
 | net | verbonden pinnen | opmerking |
