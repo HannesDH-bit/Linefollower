@@ -32,6 +32,7 @@ speed: 0,152 m/s gemeten bij de evaluatie (3 toeren, 4144 mm, met de vorige code
 | [code/proof of concepts](code/proof%20of%20concepts/readme.md) | [H-brug](code/proof%20of%20concepts/hbridge/readme.md), [sensoren](code/proof%20of%20concepts/sensor/readme.md), [interrupt](code/proof%20of%20concepts/interrupt/readme.md), [draadloos](code/proof%20of%20concepts/wireless%20communication/readme.md) |
 | [code/basis](code/basis/readme.md) | basisprogramma (template: cyclus, debug, start/stop, EEPROM, Bluetooth) |
 | [code/finaal](code/finaal/readme.md) | finale firmware |
+| [code/app](code/app/readme.md) | eigen instellingen-app (Edge/Chrome, draadloos via de HC-06): start/stop, parameters aanpassen, EEPROM |
 | [datasheets](datasheets/readme.md) | datasheets en specificaties |
 | [gebruiksaanwijzing](gebruiksaanwijzing/readme.md) | batterij, voeding, Bluetooth, commando's, kalibratie, afregelen |
 | [instructable](instructable/readme.md) | stappenplan om de robot na te bouwen |

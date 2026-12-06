@@ -30,7 +30,7 @@ Noteer de meetresultaten in [technische tekeningen/elektronisch](../technische%2
 1. Zet de robot aan. De LED van de HC-06 knippert.
 2. Windows: *Instellingen → Bluetooth en apparaten → apparaat toevoegen → Bluetooth → HC-06*, pincode `1234` (of `0000`).
 3. *Meer Bluetooth-instellingen → COM-poorten*: gebruik de **uitgaande** poort van HC-06 (op deze laptop: **COM4**).
-4. PuTTY:
+4. **Eenvoudigst: de eigen [instellingen-app](../code/app/readme.md)** (Edge of Chrome): kies 9600, klik *Verbinden*, kies COM4. Knoppen voor start/stop/opslaan en een tabel met alle parameters. Of gebruik PuTTY:
    - *Session*: Connection type **Serial**, Serial line **COM4**, Speed **9600**
    - *Terminal*: **Local echo: Force on**, **Local line editing: Force on**. Zo zie je wat je typt, en wordt een regel pas bij Enter verstuurd.
    - optioneel: *Terminal → Implicit CR in every LF* aanvinken
