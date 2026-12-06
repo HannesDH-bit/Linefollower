@@ -4,7 +4,7 @@
 
 [aansluitschema_planB.svg](aansluitschema_planB.svg) (vector) · [aansluitschema_planB.png](aansluitschema_planB.png)
 
-Het schema is getekend op basis van de bedrading van de gebouwde robot (perfboard). Gelijke netnamen zijn met elkaar verbonden.
+Het schema is getekend op basis van de bedrading van de gebouwde robot (perfboard), in de stijl van een EDA-schema: pinnummers van de Nano (1-30), draden waar de onderdelen naast elkaar liggen, en netlabels (BT_TX, D8_TX, D10, D12, IN1-IN4) en voedingssymbolen (VBAT, VMOT, +5V, GND) voor de rest. Gelijke netlabels zijn met elkaar verbonden. Een blauw kruis betekent: pin niet aangesloten. De noten en het titelblok staan op het schema zelf.
 
 > **Status EasyEDA-bestand:** [easyeda_linefollower_planB.json](easyeda_linefollower_planB.json) bevat momenteel alleen 5 losse symbolen (DRV8833, QTR-8A, HC-06, 18650-X2S en een *Arduino Pro Micro*), **zonder verbindingen**. Om dat bestand af te werken:
 > 1. Vervang het Pro Micro-symbool door een **Arduino Nano**.
