@@ -20,15 +20,14 @@ Alleen de onderdelen die effectief in één robot gebruikt worden. Reserveonderd
 | 14 | start/stop-drukknop | monostabiele drukknop ([info](../datasheets/schakelaar-en-drukknop.md)) | recup (eigen voorraad) | / | 1 | / |
 | 15 | witte LED | indicatie-/power-LED | recup (eigen voorraad) | / | 1 | / |
 | 16 | weerstand 220 Ω | stroombegrenzing LED | recup (eigen voorraad) | / | 1 | / |
-| 17 | weerstand 1 kΩ | pull-down drukknop + HC-06-spanningsdeler ² | recup (eigen voorraad) | / | 4 | / |
+| 17 | weerstand 1 kΩ | pull-down drukknop + HC-06-spanningsdeler | recup (eigen voorraad) | / | 2 | / |
 | 18 | weerstand 2 kΩ | HC-06-spanningsdeler | recup (eigen voorraad) | / | 1 | / |
 | 19 | tuimelschakelaar | Goobay SPDT, On-On, max. 125 V / 3 A, 8 × 5 × 7 mm, productcode 1281200 ([info](../datasheets/schakelaar-en-drukknop.md)) | recup (eigen voorraad) | / | 1 | / |
 | 20 | PLA-chassis | zelf ontworpen en 3D-geprint PLA-chassis | recup (school) | / | 1 | / |
-| | **TOTAAL** | **materiaalkost van één linefollower, exclusief verzending** | | | **29 onderdelen** | **€42,01** |
+| | **TOTAAL** | **materiaalkost van één linefollower, exclusief verzending** | | | **27 onderdelen** | **€42,01** |
 
 ¹ De stukprijs is afgerond tot €0,32. Het subtotaal €0,97 komt uit de onafgeronde stukprijs (ongeveer €0,323), vandaar 1 cent verschil met 3 × €0,32. De som van de subtotalen is €42,01.
 
-² **Te controleren:** in het schema zitten 2 weerstanden van 1 kΩ (R1 deler, R3 pull-down). Pas het aantal aan als er niet effectief 4 gebruikt worden.
 
 ### Nog aan te vullen
 - **Lader** voor de 18650-cellen (feedback van de evaluatie). Vul het type en de prijs in van de lader die je effectief gebruikt, of vermeld dat het een recup/schoollader is.
