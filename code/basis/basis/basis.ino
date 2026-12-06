@@ -12,13 +12,15 @@
 // Commando's:  run | start | stop | debug | debug on | debug off |
 //              set cycle <us> | set blink <cycli> | save
 //
-// Drukknop: D10 heeft geen INT0/INT1 en SoftwareSerial bezet alle
-// pin-change vectoren -> op D10 wordt de knop gepolld met debounce.
-// Na de aanbevolen omwisseling (knop op D2) wordt automatisch de externe
-// interrupt INT0 gebruikt. Zie code/finaal/readme.md.
+// Drukknop op D10 = hardware-interrupt (pin-change PCINT2, vector PCINT0_vect).
+// De standaard SoftwareSerial bezet ALLE pin-change vectoren, waardoor dat
+// niet kan. Daarom gebruikt dit programma BtSerial: een kopie van
+// SoftwareSerial die enkel PCINT2_vect (poort D, HC-06 op D7) gebruikt.
+// Zo blijft PCINT0_vect vrij voor de knop, zonder de bedrading te wijzigen.
+// (Staat de knop op D2/D3, dan wordt automatisch attachInterrupt gebruikt.)
 // =============================================================================
-#include <SoftwareSerial.h>
 #include <EEPROM.h>
+#include "BtSerial.h"
 #include "SerialCommand.h"
 
 #define PIN_LED     12
@@ -26,7 +28,7 @@
 #define PIN_BT_RX   7
 #define PIN_BT_TX   8
 
-SoftwareSerial bluetooth(PIN_BT_RX, PIN_BT_TX);
+BtSerial bluetooth(PIN_BT_RX, PIN_BT_TX);
 SerialCommand usbCmd(Serial);
 SerialCommand btCmd(bluetooth);
 
@@ -47,26 +49,48 @@ Stream *debugPort = &Serial;
 uint32_t previous, calcMax;
 uint16_t cycleCount;
 
-#if (PIN_BUTTON == 2) || (PIN_BUTTON == 3)
+// ---- start/stop met hardware-interrupt ------------------------------------
+// De ISR zet enkel een vlag; de hoofdlus voert start/stop uit.
+// Ontdendering: een indrukking telt enkel als de vorige flank > 50 ms geleden is.
 volatile bool buttonFlag = false;
-volatile uint32_t buttonLast = 0;
-void buttonIsr()
+volatile uint32_t buttonLastEdge = 0;
+
+#if (PIN_BUTTON == 2) || (PIN_BUTTON == 3)
+void buttonIsr()                       // externe interrupt INT0/INT1, stijgende flank
 {
   uint32_t now = millis();
-  if (now - buttonLast > 250) { buttonFlag = true; buttonLast = now; }
+  if (now - buttonLastEdge > 50) buttonFlag = true;
+  buttonLastEdge = now;
 }
-bool buttonPressed() { if (buttonFlag) { buttonFlag = false; return true; } return false; }
+#elif (PIN_BUTTON >= 8) && (PIN_BUTTON <= 13)
+ISR(PCINT0_vect)                       // pin-change interrupt poort B (D8..D13), elke flank
+{
+  uint32_t now = millis();
+  if (digitalRead(PIN_BUTTON) == HIGH && now - buttonLastEdge > 50) buttonFlag = true;
+  buttonLastEdge = now;
+}
 #else
+  #error "PIN_BUTTON moet D2, D3 of D8..D13 zijn"
+#endif
+
+void buttonBegin()
+{
+  pinMode(PIN_BUTTON, INPUT);          // externe pull-down 1 kOhm
+#if (PIN_BUTTON == 2) || (PIN_BUTTON == 3)
+  attachInterrupt(digitalPinToInterrupt(PIN_BUTTON), buttonIsr, RISING);
+#else
+  *digitalPinToPCMSK(PIN_BUTTON) |= _BV(digitalPinToPCMSKbit(PIN_BUTTON));
+  PCIFR |= _BV(digitalPinToPCICRbit(PIN_BUTTON));   // oude vlag wissen
+  PCICR |= _BV(digitalPinToPCICRbit(PIN_BUTTON));   // groep inschakelen
+#endif
+}
+
 bool buttonPressed()
 {
-  static bool stable = LOW, lastRead = LOW;
-  static uint32_t changed = 0;
-  bool r = digitalRead(PIN_BUTTON);
-  if (r != lastRead) { lastRead = r; changed = millis(); }
-  if (millis() - changed >= 50 && r != stable) { stable = r; return stable == HIGH; }
-  return false;
+  if (!buttonFlag) return false;
+  buttonFlag = false;
+  return true;
 }
-#endif
 
 void loadParams()
 {
@@ -119,10 +143,7 @@ void onUnknown(char *cmd)
 void setup()
 {
   pinMode(PIN_LED, OUTPUT);
-  pinMode(PIN_BUTTON, INPUT);
-#if (PIN_BUTTON == 2) || (PIN_BUTTON == 3)
-  attachInterrupt(digitalPinToInterrupt(PIN_BUTTON), buttonIsr, RISING);
-#endif
+  buttonBegin();
   Serial.begin(115200);
   bluetooth.begin(9600);
   loadParams();

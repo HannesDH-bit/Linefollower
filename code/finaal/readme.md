@@ -46,6 +46,7 @@ De code waarmee 3 toeren gereden werden, staat in [versie evaluatie](versie%20ev
 
 ## Start/stop en interrupt
 In de huidige bedrading zit de knop op D10. Dat is geen INT0/INT1-pin, en de pin-change interrupt van D10 kan niet samen met SoftwareSerial (beide claimen `PCINT0_vect`; bevestigd met een linktest). De finale code leest de knop daarom **elke lus met 50 ms debounce**. Omdat de lus in microseconden draait, merk je in de praktijk geen verschil.
+Het [basisprogramma](../basis/readme.md#interrupt-op-d10-samen-met-bluetooth) toont dat een echte hardware-interrupt op D10 wel kan samen met de HC-06, via `BtSerial` (kopie van SoftwareSerial die alleen `PCINT2_vect` gebruikt). Diezelfde aanpak kan later in de finale code overgenomen worden.
 Wordt een externe interrupt officieel geëist, wissel dan twee draden (knop naar D2, IN4 naar D10) en pas `config.h` aan. De code schakelt dan automatisch over op `attachInterrupt()` (INT0). Zie [technische tekeningen](../../technische%20tekeningen/elektronisch/readme.md#aandachtspunten-en-openstaande-controles). De [interrupt-PoC](../proof%20of%20concepts/interrupt/readme.md) toont de pin-change interrupt op D10 zonder SoftwareSerial.
 
 ## Commando's
