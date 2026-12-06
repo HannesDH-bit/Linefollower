@@ -2,7 +2,7 @@
 
 Kopie van de [evaluatiecode](../versie%20evaluatie/readme.md) met twee toevoegingen voor scherpe bochten. De oorspronkelijke evaluatiecode blijft ongewijzigd in `versie evaluatie`.
 
-Sketch: [hoofdcode_v2/hoofdcode_v2.ino](hoofdcode_v2/hoofdcode_v2.ino). Compileert zonder waarschuwingen (14,8 kB flash, 649 B RAM).
+Sketch: [hoofdcode_v2/hoofdcode_v2.ino](hoofdcode_v2/hoofdcode_v2.ino). Compileert zonder waarschuwingen (15,7 kB flash, 660 B RAM).
 
 ## Probleem (vastgesteld op de baan, 2026-12-06)
 In de scherpste bocht (180°) stopte de robot telkens met de melding `LIJN VERLOREN`. Dat gebeurde met deze instellingen: SPEED 50, KP 0,04, KD 0,00002, MAX 110, TH 150, CYCLE 5. Met MAX 180 en KP 0,03 ging het slechter.
@@ -22,6 +22,7 @@ Oorzaak in de code:
 - **Achteruit in scherpe bochten:** de PID-uitgang van het binnenwiel wordt begrensd op −`BACK` in plaats van 0. Zo kan de robot ter plaatse draaien.
   - Linkermotor achteruit: IN4 (D2) LOW en PWM op IN3 (D3). **Op D2 wordt nooit analogWrite gebruikt.** In deze richting werkt de DRV8833 met fast decay.
   - Rechtermotor achteruit: IN2 (D5) LOW en PWM op IN1 (D6).
+- **Handmatig rijden:** commando `DRV <links> <rechts>` (−255…255, negatief = achteruit, begrensd op MAX). Een rijdende robot stopt eerst. **Veiligheid:** komt er 400 ms geen nieuw `DRV`-commando binnen, dan stoppen de motoren vanzelf (bv. als Bluetooth wegvalt). Bij succes stuurt de robot geen antwoord, om Bluetooth niet te belasten. De [instellingen-app](../../app/readme.md) gebruikt dit voor de pijltjesknoppen.
 - **EEPROM:** versie 2 van de instellingen. Je opgeslagen instellingen uit de evaluatiecode (SPEED, KP, …) worden bij het opstarten overgenomen. De nieuwe parameters krijgen dan de voorstelwaarden. Klik daarna op *Bewaren in EEPROM* om alles in het nieuwe formaat op te slaan.
 - Al het andere (commando's, kalibratie, knop, LED, Bluetooth) is gelijk aan de evaluatiecode.
 

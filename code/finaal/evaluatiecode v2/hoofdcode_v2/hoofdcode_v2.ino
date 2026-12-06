@@ -164,6 +164,13 @@ int8_t lastSide = 0;
 bool searching = false;
 unsigned long lostSinceMs = 0;
 
+// Handmatig rijden (commando DRV <links> <rechts>)
+// Veiligheid: zonder nieuw DRV-commando binnen MANUAL_TIMEOUT_MS
+// stoppen de motoren vanzelf (bv. als Bluetooth wegvalt).
+bool manualActive = false;
+unsigned long manualLastMs = 0;
+const unsigned long MANUAL_TIMEOUT_MS = 400;
+
 // Laatst aangestuurde PWM-waarden
 int lastLeftSpeed = 0;
 int lastRightSpeed = 0;
@@ -504,9 +511,10 @@ void resetPID()
   previousError = 0.0f;
   integral = 0.0f;
 
-  // Versie 2: zoektoestand wissen
+  // Versie 2: zoektoestand en handmatig rijden wissen
   lastSide = 0;
   searching = false;
+  manualActive = false;
 }
 
 
@@ -972,6 +980,45 @@ void processCommand(char *command, Stream &port)
 
 
   // ----------------------------------------------------------
+  // HANDMATIG RIJDEN: DRV <links> <rechts>
+  //
+  // Waarden -255..255 (negatief = achteruit), begrensd op MAX.
+  // Geen antwoord bij succes, om Bluetooth niet te belasten.
+  // ----------------------------------------------------------
+
+  if (strncmp(command, "DRV ", 4) == 0)
+  {
+    char *end;
+    long left = strtol(command + 4, &end, 10);
+    char *next = end;
+    long right = strtol(next, &end, 10);
+
+    if (next == command + 4 || end == next || *end != '\0')
+    {
+      port.println(F("GEBRUIK: DRV <links> <rechts>"));
+      return;
+    }
+
+    // Een rijdende robot eerst stoppen (PID uit).
+    if (running)
+    {
+      stopRobot();
+    }
+
+    int limit = settings.maxSpeed;
+
+    left = constrain(left, -limit, limit);
+    right = constrain(right, -limit, limit);
+
+    manualActive = (left != 0 || right != 0);
+    manualLastMs = millis();
+
+    setMotors((int)left, (int)right);
+    return;
+  }
+
+
+  // ----------------------------------------------------------
   // NUMERIEKE PARAMETER
   // ----------------------------------------------------------
 
@@ -1317,6 +1364,15 @@ void controlCycle()
 
   if (!running)
   {
+    // Handmatig rijden: motoren laten draaien zolang er
+    // op tijd nieuwe DRV-commando's binnenkomen.
+    if (manualActive &&
+        millis() - manualLastMs < MANUAL_TIMEOUT_MS)
+    {
+      return;
+    }
+
+    manualActive = false;
     stopMotors();
     return;
   }
