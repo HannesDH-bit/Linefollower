@@ -4,16 +4,16 @@ Een eigen app om de linefollower vanaf de computer te bedienen en in te stellen,
 
 ![voorbeeld](app-voorbeeld.png)
 
-*Voorbeeld met de standaardwaarden van de finale code (schermafbeelding van de app, niet tijdens een rit).*
+*Voorbeeld met de standaardwaarden van de modulaire versie (schermafbeelding van de app, niet tijdens een rit).*
 
 ## Wat de app kan
 - **START / STOP** met grote knoppen. <kbd>Esc</kbd> is een noodstop.
 - **Instellingen ophalen:** stuurt `show` en zet elke waarde in de tabel, kolom *op robot*.
 - **Waarden aanpassen:** typ een nieuwe waarde (komma of punt mag). Het vak wordt geel tot de waarde verstuurd is. Druk op <kbd>Enter</kbd> of klik op *Gewijzigde waarden versturen*. De app controleert het bereik vóór het versturen.
 - **Bewaren in EEPROM** (`save`), **Laden uit EEPROM** (`load`), **Kalibreren** en **Debug aan/uit**.
-- **Handmatig rijden** (alleen met [evaluatiecode v2](../finaal/evaluatiecode%20v2/readme.md)): pijltjesknoppen of de pijltjestoetsen van het toetsenbord. Vooruit, achteruit, ter plaatse draaien, en bochten door 2 pijlen te combineren. Snelheid met een schuifregelaar. Loslaten = stoppen; valt de verbinding weg, dan stopt de robot zelf na 0,4 s.
-- **Communicatievenster:** alles wat de robot terugstuurt, met fouten in rood. Je kunt ook zelf commando's typen (bv. `help`, `raw`, `test left 100`).
-- **Werkt met beide codes:** de app herkent automatisch of de [finale code](../finaal/linefollower) of de [evaluatiecode](../finaal/versie%20evaluatie) op de robot staat, en gebruikt dan de juiste commando's en parameters (`kp=3` of `KP=0.03`).
+- **Handmatig rijden** (met de definitieve code, [evaluatiecode v2](../finaal/evaluatiecode%20v2/readme.md)): pijltjesknoppen of de pijltjestoetsen van het toetsenbord. Vooruit, achteruit, ter plaatse draaien, en bochten door 2 pijlen te combineren. Snelheid met een schuifregelaar. Loslaten = stoppen; valt de verbinding weg, dan stopt de robot zelf na 0,4 s.
+- **Communicatievenster:** alles wat de robot terugstuurt, met fouten in rood. Je kunt ook zelf commando's typen (bv. `SHOW`).
+- **Werkt met alle versies:** de app herkent automatisch of de [evaluatiecode](../finaal/versie%20evaluatie/readme.md) (ook v2) of de [modulaire versie](../finaal/linefollower/readme.md) op de robot staat, en gebruikt dan de juiste commando's en parameters (`kp=3` of `KP=0.03`).
 - De app stuurt de commando's één per één met 150 ms pauze, omdat SoftwareSerial op de Nano maar 64 bytes buffer heeft.
 
 ## Gebruik
@@ -35,4 +35,4 @@ Via de USB-kabel werkt het ook: kies dan **115200** en de COM-poort van de *USB-
 | Waarde wordt rood | Buiten het toegelaten bereik (zie kolom *betekenis*). |
 
 ## Status
-De app is getest in Edge: de pagina laadt, de antwoorden van de finale code worden correct ingelezen en de invoer wordt gecontroleerd (met voorbeeldregels in hetzelfde formaat als de firmware). Daarna **getest op de robot via Bluetooth** (HC-06, COM4) met [evaluatiecode v2](../finaal/evaluatiecode%20v2/readme.md): verbinden, parameters aanpassen en uitlezen, en starten. De robot werd hiermee afgesteld (zie [parcours](../../parcours/readme.md)). Nog niet getest met de finale code op de robot.
+De app is getest in Edge: de pagina laadt, de antwoorden van de modulaire versie worden correct ingelezen en de invoer wordt gecontroleerd (met voorbeeldregels in hetzelfde formaat als de firmware). Daarna **getest op de robot via Bluetooth** (HC-06, COM4) met [evaluatiecode v2](../finaal/evaluatiecode%20v2/readme.md): verbinden, parameters aanpassen en uitlezen, en starten. De robot werd hiermee afgesteld (zie [parcours](../../parcours/readme.md)). Niet getest met de modulaire versie op de robot.

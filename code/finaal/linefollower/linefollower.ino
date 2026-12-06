@@ -1,5 +1,5 @@
 // =============================================================================
-// Linefollower - finale code
+// Linefollower - modulaire versie (niet de definitieve code, zie code/finaal/readme.md)
 // HOGENT Elektromechanica - syntheseproject
 // Arduino Nano (ATmega328P, 16 MHz) - QTR-8A - DRV8833 - 2x N20 6 V - HC-06
 // =============================================================================

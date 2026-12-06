@@ -18,7 +18,7 @@ Code: [poc_bluetooth/poc_bluetooth.ino](poc_bluetooth/poc_bluetooth.ino)
 
 ### opmerkingen
 - **SoftwareSerial is half-duplex in de praktijk:** tijdens het zenden staan de interrupts uit (ongeveer 1 ms per teken bij 9600 baud). Tekens die op dat moment binnenkomen, gaan verloren. Plak dus één regel tegelijk, en laat de robot niet tegelijk veel zenden en ontvangen.
-- **Zelf typen in PuTTY:** PuTTY stuurt bij Enter alleen `\r`, en toont bij een seriële verbinding standaard niet wat je typt. Backspace stuurt 0x7F. Deze PoC en de finale code verwerken `\r`, `\n` en backspace.
+- **Zelf typen in PuTTY:** PuTTY stuurt bij Enter alleen `\r`, en toont bij een seriële verbinding standaard niet wat je typt. Backspace stuurt 0x7F. Deze PoC en de modulaire versie verwerken `\r`, `\n` en backspace.
 - Beste PuTTY-instelling: *Terminal → Local echo: Force on* en *Local line editing: Force on*. Dan bewerk je de regel lokaal en stuurt PuTTY de volledige regel pas bij Enter.
 
 ### gebruiksaanwijzing

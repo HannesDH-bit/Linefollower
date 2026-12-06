@@ -18,7 +18,7 @@ Code: [poc_interrupt/poc_interrupt.ino](poc_interrupt/poc_interrupt.ino)
 De `SoftwareSerial`-bibliotheek, nodig voor de HC-06, definieert zelf **alle** pin-change vectoren. Deze ISR samen met SoftwareSerial geeft een linkfout (`multiple definition of __vector_3`, getest). Daarom:
 - leest de finale code de knop op D10 met polling + debounce, en
 - gebruikt het [basisprogramma](../../basis/readme.md#interrupt-op-d10-samen-met-bluetooth) `BtSerial`, een kopie van SoftwareSerial die alleen `PCINT2_vect` bezet. Zo werkt deze interrupt op D10 samen met de HC-06, zonder de bedrading te wijzigen.
-- Alternatief (hardware): knop naar D2 (INT0) en IN4 naar D10. Zie [finale code](../../finaal/readme.md#startstop-en-interrupt).
+- Alternatief (hardware): knop naar D2 (INT0) en IN4 naar D10. Zie [modulaire versie](../../finaal/linefollower/readme.md#startstop-en-interrupt).
 
 ## Stappenplan
 1. Upload de code en open de seriële monitor op 115200 baud.

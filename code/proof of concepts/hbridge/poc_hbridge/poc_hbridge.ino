@@ -11,7 +11,7 @@
 //   s               beide stoppen (rem)
 //   demo            automatische ramp: A vooruit/achteruit, daarna B
 // Positief = "IN1/IN3-richting". Noteer bij elke test welke kant het wiel
-// draait; daarmee stel je in de finale code swap/invleft/invright in.
+// draait; daarmee stel je in de modulaire versie swap/invleft/invright in.
 // =============================================================================
 
 const uint8_t A_IN1 = 6, A_IN2 = 5;   // beide PWM

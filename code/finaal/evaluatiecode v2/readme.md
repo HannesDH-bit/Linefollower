@@ -1,5 +1,7 @@
 # Evaluatiecode versie 2: scherpe bochten
 
+**Dit is de definitieve code van de robot** (3 toeren van 4144 mm in 16,58 s, gemiddeld 0,75 m/s).
+
 Kopie van de [evaluatiecode](../versie%20evaluatie/readme.md) met aanpassingen voor de krappe 180°-bocht, en een commando om handmatig te rijden. De oorspronkelijke evaluatiecode blijft ongewijzigd in `versie evaluatie`.
 
 Sketch: [hoofdcode_v2/hoofdcode_v2.ino](hoofdcode_v2/hoofdcode_v2.ino). Compileert zonder waarschuwingen (17,1 kB flash, 687 B RAM). **Getest op de robot:** zie onderaan.
@@ -55,7 +57,7 @@ Victor rekent de fout in mm. Het verschil tussen de wielen is daar 1 × output. 
 | ki 0,20 | KI ≈ 0,001 (de I-term is in deze code beperkt; begin met 0) |
 | diff 0,20 | DIFF 0,2 |
 | power 145 | SPEED: begin lager (bv. 70) |
-| cycle 2000 µs | CYCLE 2 ms is mogelijk; begin met 5 |
+| cycle 2000 µs | minimum is hier CYCLE 3; begin met 5 |
 
 Victors robot heeft andere motoren: 9 V, 30:1, rechtstreeks op de batterij. Deze robot heeft 6 V-motoren via de converter op 6 V. Dezelfde PWM geeft dus niet dezelfde snelheid.
 

@@ -69,7 +69,7 @@
   <label>Code op de robot
     <select id="mode">
       <option value="auto" selected>automatisch herkennen</option>
-      <option value="finaal">finale code</option>
+      <option value="finaal">modulaire versie</option>
       <option value="eval">evaluatiecode</option>
     </select>
   </label>
@@ -147,7 +147,7 @@
 
 // ---------------------------------------------------------------- parameters
 // Namen, bereiken en betekenis komen uit de firmware:
-//  finale code      : code/finaal/linefollower/linefollower.ino (tabel PARAMS)
+//  modulaire versie : code/finaal/linefollower/linefollower.ino (tabel PARAMS)
 //  evaluatiecode    : code/finaal/versie evaluatie/hoofdcodereadme/hoofdcodereadme.ino
 const PARAMS = {
   finaal: [
@@ -192,7 +192,7 @@ const PARAMS = {
     { n: "FAST",   min: 0, max: 150,  step: 5,  int: true, d: "v2: extra PWM op rechte stukken (lijn in het midden), 0 = uit" },
   ],
 };
-const MODE_NAME = { finaal: "finale code", eval: "evaluatiecode" };
+const MODE_NAME = { finaal: "modulaire versie", eval: "evaluatiecode" };
 
 // ---------------------------------------------------------------- toestand
 let port = null, reader = null, writer = null, rxBuf = "";
@@ -282,7 +282,7 @@ function setRunning(r) { setPill("runState", r ? "RIJDT" : "gestopt", r ? "run" 
 
 // ---------------------------------------------------------------- ontvangen
 // Herkent:
-//  finale code : "Linefollower v..." , "  kp = 3.0000" , "OK kp = 3.0000 ..." , "OK start" , "OK stop"
+//  modulair    : "Linefollower v..." , "  kp = 3.0000" , "OK kp = 3.0000 ..." , "OK start" , "OK stop"
 //  evaluatie   : "=== INSTELLINGEN ===" , "KP=0.03000" , "START" , "STOP" , "RUNNING=1"
 function handleLine(line) {
   const t = line.trim();

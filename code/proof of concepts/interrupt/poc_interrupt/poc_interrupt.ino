@@ -14,7 +14,7 @@
 //
 // LET OP: deze PoC gebruikt bewust GEEN SoftwareSerial. SoftwareSerial
 // definieert zelf alle PCINT-vectoren, waardoor deze ISR samen met de HC-06
-// niet kan. Zie code/finaal/readme.md voor de oplossing in de finale code.
+// niet kan. Zie code/finaal/linefollower/readme.md voor de oplossing.
 //
 // Seriele monitor 115200 baud: elke druk toont "start" of "stop".
 // =============================================================================

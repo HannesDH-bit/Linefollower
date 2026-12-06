@@ -6,7 +6,7 @@ Een instructable is een stappenplan, zonder verdere uitleg, waarmee je de robot 
 Bestel alle componenten uit de [bill of materials](../bill%20of%20materials/readme.md).
 
 ### stap 2
-Print de onderplaat in PLA: [Onderplaat_Linefollower.stl](../technische%20tekeningen/mechanisch/Onderplaat_Linefollower.stl) (78 × 164,5 × 15,3 mm, zie [maattekening](../technische%20tekeningen/mechanisch/onderplaat_maten.svg)).
+Print de onderplaat in PLA: [Onderplaat_Linefollower.stl](../technische%20tekeningen/mechanisch/Onderplaat_Linefollower.stl) (78 × 164,5 × 15,3 mm, zie [maattekening](../technische%20tekeningen/mechanisch/onderplaat_maattekening.pdf)).
 
 Aanbevolen printinstellingen (standaardwaarden voor PLA; de onderplaat is op school geprint, de exacte instellingen van die print zijn niet bekend):
 
@@ -60,7 +60,7 @@ Stel met de trimpotentiometer de uitgang van de DSN-MINI-360 in op **6,0 V**. Sc
 Installeer de [Arduino IDE](https://www.arduino.cc/en/software) en, indien nodig, de CH340-driver.
 
 ### stap 16
-Open `code/finaal/linefollower/linefollower.ino`.
+Open `code/finaal/evaluatiecode v2/hoofdcode_v2/hoofdcode_v2.ino`.
 
 ### stap 17
 Kies *Tools → Board → Arduino Nano*, *Processor → ATmega328P (Old Bootloader)* en de juiste COM-poort.
@@ -69,19 +69,19 @@ Kies *Tools → Board → Arduino Nano*, *Processor → ATmega328P (Old Bootload
 Klik *Upload*.
 
 ### stap 19
-Open de seriële monitor (115200 baud) en typ `help`.
+Open de seriële monitor (115200 baud) en typ `SHOW`. De robot toont zijn instellingen.
 
 ### stap 20
-Koppel de HC-06 met Windows en open PuTTY op de Bluetooth-COM-poort, 9600 baud ([gebruiksaanwijzing](../gebruiksaanwijzing/readme.md#verbinding-maken)).
+Koppel de HC-06 met Windows, open de [instellingen-app](../code/app/readme.md) in Edge of Chrome en verbind op 9600 baud ([gebruiksaanwijzing](../gebruiksaanwijzing/readme.md#verbinding-maken)).
 
 ### stap 21
-Stel de motorrichting in met `test left 120` / `test right 120` en `swap` / `invleft` / `invright`.
+Controleer de motoren met de pijltjesknoppen in de app. Draait een wiel verkeerd om, wissel dan de twee draden van die motor.
 
 ### stap 22
-Kalibreer: `calibrate auto 5`, en daarna `save`.
+Stel de waarden uit de [gebruiksaanwijzing](../gebruiksaanwijzing/readme.md#settings) in en klik op *Bewaren in EEPROM*.
 
 ### stap 23
-Regel de PID af volgens de [gebruiksaanwijzing](../gebruiksaanwijzing/readme.md#settings) en sla op met `save`.
+Kalibreer: klik op *Kalibreren* en schuif de robot 5 s heen en weer over de lijn.
 
 ### stap 24
 Zet de robot op de lijn en druk op de start/stop-knop.

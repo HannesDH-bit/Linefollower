@@ -45,4 +45,4 @@ DRV8833 (zie [datasheet](../../../datasheets/DRV8833.pdf), tabellen *H-Bridge Lo
 | laagste startwaarde A / B | … / … |
 | omwentelingen in 10 s bij 200 (A / B) | … / … (eerder: rechts 30, links 29) |
 
-Deze resultaten bepalen de instellingen `swap`, `invleft`, `invright` en `balance` van de finale code.
+Deze resultaten bepalen de instellingen `swap`, `invleft`, `invright` en `balance` van de [modulaire versie](../../finaal/linefollower/readme.md).
