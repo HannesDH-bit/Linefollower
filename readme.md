@@ -50,5 +50,5 @@ speed: **0,75 m/s** gemiddeld (3 toeren van 4144 mm in 16,58 s, stopwatch, testb
 | instellingen-app | [code/app](code/app/readme.md): draadloos instellen en rijden via Bluetooth, getest op de robot |
 | finale code | nieuw geschreven en gecompileerd, nog te testen op de robot; motorrichtingen en startwaarden overgenomen uit de evaluatiecode |
 | elektronisch schema | [aansluitschema](technische%20tekeningen/elektronisch/readme.md) in EDA-stijl (SVG/PNG) met netlijst |
-| mechanische tekeningen | onderplaat als STL/DWG/DWF aanwezig (78 × 164,5 mm); PDF met maatvoering nog toe te voegen |
+| mechanische tekeningen | [onderplaat](technische%20tekeningen/mechanisch/readme.md) als STL/DWG/DWF en PDF, met volledige maattekening (78 × 164,5 mm) |
 | plan A (PCB) | nog niet gestart |
