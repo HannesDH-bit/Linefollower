@@ -11,6 +11,7 @@ Een eigen app om de linefollower vanaf de computer te bedienen en in te stellen,
 - **Instellingen ophalen:** stuurt `show` en zet elke waarde in de tabel, kolom *op robot*.
 - **Waarden aanpassen:** typ een nieuwe waarde (komma of punt mag). Het vak wordt geel tot de waarde verstuurd is. Druk op <kbd>Enter</kbd> of klik op *Gewijzigde waarden versturen*. De app controleert het bereik vóór het versturen.
 - **Bewaren in EEPROM** (`save`), **Laden uit EEPROM** (`load`), **Kalibreren** en **Debug aan/uit**.
+- **Handmatig rijden** (alleen met [evaluatiecode v2](../finaal/evaluatiecode%20v2/readme.md)): pijltjesknoppen of de pijltjestoetsen van het toetsenbord. Vooruit, achteruit, ter plaatse draaien, en bochten door 2 pijlen te combineren. Snelheid met een schuifregelaar. Loslaten = stoppen; valt de verbinding weg, dan stopt de robot zelf na 0,4 s.
 - **Communicatievenster:** alles wat de robot terugstuurt, met fouten in rood. Je kunt ook zelf commando's typen (bv. `help`, `raw`, `test left 100`).
 - **Werkt met beide codes:** de app herkent automatisch of de [finale code](../finaal/linefollower) of de [evaluatiecode](../finaal/versie%20evaluatie) op de robot staat, en gebruikt dan de juiste commando's en parameters (`kp=3` of `KP=0.03`).
 - De app stuurt de commando's één per één met 150 ms pauze, omdat SoftwareSerial op de Nano maar 64 bytes buffer heeft.

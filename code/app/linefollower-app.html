@@ -44,6 +44,14 @@
   #log .tx { color: #79c0ff; } #log .err { color: #ff7b72; } #log .sys { color: #8b949e; font-style: italic; } #log .ok { color: #7ee787; }
   #cmd { flex: 1; font-family: Consolas, monospace; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; }
   .modeinfo { font-size: 12px; color: var(--muted); }
+  .drive { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; }
+  .pad { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 64px); gap: 6px; user-select: none; touch-action: none; }
+  .pad button { font-size: 26px; padding: 0; background: #eef3fb; border: 1px solid #c9d6ea; }
+  .pad button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .pad button.mid { font-size: 13px; font-weight: 700; color: var(--stop); background: #fff; }
+  .drivebox { flex: 1; min-width: 240px; }
+  .drivebox input[type=range] { width: 220px; }
+  .wheel { font-family: Consolas, monospace; font-size: 15px; margin-top: 8px; }
   kbd { background: #eef1f4; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 11px; }
 </style>
 </head>
@@ -91,6 +99,24 @@
         <button id="btnDebug" disabled>Debug aan</button>
       </div>
       <div class="hint">Een gewijzigde waarde wordt geel. Druk <kbd>Enter</kbd> in het vak of klik op "Gewijzigde waarden versturen". Een waarde staat pas na <b>Bewaren in EEPROM</b> blijvend op de robot.</div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>Handmatig rijden <span class="modeinfo">(alleen evaluatiecode v2)</span></h2>
+      <div class="drive">
+        <div class="pad" id="pad">
+          <span></span><button data-dir="up" title="vooruit">&#8593;</button><span></span>
+          <button data-dir="left" title="links draaien">&#8592;</button><button class="mid" id="btnHalt" title="stoppen">STOP</button><button data-dir="right" title="rechts draaien">&#8594;</button>
+          <span></span><button data-dir="down" title="achteruit">&#8595;</button><span></span>
+        </div>
+        <div class="drivebox">
+          <label>Snelheid: <b id="spdVal">100</b> PWM<br>
+            <input type="range" id="spd" min="30" max="255" step="5" value="100">
+          </label>
+          <div class="wheel" id="wheels">links 0 &nbsp; rechts 0</div>
+          <div class="hint">Houd een pijl ingedrukt (muis of <kbd>&#8593;</kbd><kbd>&#8595;</kbd><kbd>&#8592;</kbd><kbd>&#8594;</kbd> op het toetsenbord). Combineer bv. &#8593; + &#8592; voor een bocht. Loslaten = stoppen. Valt de verbinding weg, dan stopt de robot zelf na 0,4 s. De snelheid wordt begrensd op MAX.</div>
+        </div>
+      </div>
     </div>
 
     <div class="card" style="margin-top:16px">
@@ -430,8 +456,87 @@ $("cmd").addEventListener("keydown", e => {
   else if (e.key === "ArrowDown") { histPos = Math.min(history.length, histPos + 1); $("cmd").value = history[histPos] || ""; e.preventDefault(); }
 });
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && writer) { queue.length = 0; $("btnStop").onclick(); }
+  if (e.key === "Escape" && writer) { queue.length = 0; releaseAll(); writeRaw("DRV 0 0"); $("btnStop").onclick(); }
 });
+
+// ---------------------------------------------------------------- handmatig rijden
+// Stuurt elke 120 ms "DRV <links> <rechts>" zolang een richting ingedrukt is.
+// De firmware (evaluatiecode v2) stopt zelf als er 400 ms niets binnenkomt.
+const held = { up: false, down: false, left: false, right: false };
+let driveTimer = null, driveWarned = false;
+
+function canDrive() {
+  if (!writer) return false;
+  if (activeMode() === "eval" && robotVals.lost !== undefined) return true;
+  if (!driveWarned) {
+    log("Handmatig rijden werkt alleen met evaluatiecode v2 (code/finaal/evaluatiecode v2). Klik eerst op 'Instellingen ophalen'.", "err");
+    driveWarned = true;
+  }
+  return false;
+}
+
+function driveVector() {
+  const s = Number($("spd").value);
+  const f = held.up && !held.down ? 1 : held.down && !held.up ? -1 : 0;
+  const t = held.left && !held.right ? -1 : held.right && !held.left ? 1 : 0;
+  if (f === 0 && t === 0) return [0, 0];
+  if (f === 0) { const p = Math.round(s * 0.6); return t < 0 ? [-p, p] : [p, -p]; }  // ter plaatse draaien
+  if (t === 0) return [f * s, f * s];                                                 // rechtdoor
+  const slow = Math.round(s * 0.35);                                                  // bocht
+  return t < 0 ? [f * slow, f * s] : [f * s, f * slow];
+}
+
+function writeRaw(cmd) {
+  if (!writer) return;
+  writer.write(new TextEncoder().encode(cmd + "\n")).catch(e => log("Schrijffout: " + e.message, "err"));
+}
+
+function driveTick() {
+  const [l, r] = driveVector();
+  $("wheels").textContent = "links " + l + "   rechts " + r;
+  writeRaw("DRV " + l + " " + r);
+  if (l === 0 && r === 0) { clearInterval(driveTimer); driveTimer = null; }
+}
+
+function driveUpdate() {
+  for (const b of document.querySelectorAll("#pad button[data-dir]")) b.classList.toggle("on", held[b.dataset.dir]);
+  const any = held.up || held.down || held.left || held.right;
+  if (any && !canDrive()) { for (const k in held) held[k] = false; driveUpdate(); return; }
+  if (!writer) return;
+  driveTick();                                   // meteen reageren
+  if (any && !driveTimer) driveTimer = setInterval(driveTick, 120);
+}
+
+function releaseAll() {
+  const any = held.up || held.down || held.left || held.right;
+  for (const k in held) held[k] = false;
+  if (any) driveUpdate();
+}
+
+for (const b of document.querySelectorAll("#pad button[data-dir]")) {
+  b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); held[b.dataset.dir] = true; driveUpdate(); });
+  const up = () => { if (held[b.dataset.dir]) { held[b.dataset.dir] = false; driveUpdate(); } };
+  b.addEventListener("pointerup", up);
+  b.addEventListener("pointercancel", up);
+  b.addEventListener("lostpointercapture", up);
+}
+$("btnHalt").onclick = () => { releaseAll(); writeRaw("DRV 0 0"); };
+$("spd").oninput = () => { $("spdVal").textContent = $("spd").value; };
+
+const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+function typing() { const a = document.activeElement; return a && (a.tagName === "INPUT" && a.type !== "range" || a.tagName === "SELECT"); }
+document.addEventListener("keydown", e => {
+  const d = KEYS[e.key];
+  if (!d || typing()) return;
+  e.preventDefault();
+  if (!held[d]) { held[d] = true; driveUpdate(); }
+});
+document.addEventListener("keyup", e => {
+  const d = KEYS[e.key];
+  if (!d || !held[d]) return;
+  held[d] = false; driveUpdate();
+});
+window.addEventListener("blur", releaseAll);
 
 // ---------------------------------------------------------------- start
 if (!("serial" in navigator)) {
