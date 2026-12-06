@@ -20,7 +20,7 @@ wireless communication: HC-06 Bluetooth Classic (SPP), 9600 baud
 
 distance sensor - motors: 124 mm (sensor tot midden van de motoras)
 
-dimensions: 92,2 mm breed, 48 mm hoog
+dimensions: 95,2 mm breed, 48 mm hoog
 
 weight: 216 g
 

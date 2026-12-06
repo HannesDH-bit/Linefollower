@@ -36,9 +36,9 @@ Nog toe te voegen:
 | gaten rond de motoras | 4 × Ø2,5 mm, hart op hart **45 × 16,5 mm** | berekend uit de STL |
 | afstand sensor – ondergrond | **3 mm** | opgegeven door de bouwer; max. ongeveer 6 mm volgens de QTR-8A-datasheet |
 | afstand sensorrij – wielas | **124 mm** (sensor tot midden van de motoras) | AutoCAD-tekening van de bouwer; grotere afstand: vroeger reageren, maar gevoeliger voor slingeren |
-| spoorbreedte (midden wiel tot midden wiel) | **85,6 mm** | berekend: 75 + 2 × 2 + 6,6 |
+| spoorbreedte (midden wiel tot midden wiel) | **88,6 mm** | berekend: 78 + 2 × 2 + 6,6 |
 | wieldiameter | **28,6 mm** (breedte 6,6 mm + naaf 2,0 mm) | tekening van de verkoper, zie [rubberwiel](../../datasheets/rubberwiel.md) |
-| totale breedte met wielen | **92,2 mm** | berekend: 75 + 2 × 2 + 2 × 6,6 (speling en wielbreedte aan elke kant) |
+| totale breedte met wielen | **95,2 mm** | berekend: 78 + 2 × 2 + 2 × 6,6 (speling en wielbreedte aan elke kant) |
 | totale hoogte | **48 mm** | opgegeven door de bouwer; de chronobrug is 12 cm breed en 12 cm hoog (opdracht controleren) |
 | massa | **216 g** | gewogen door de bouwer |
 
