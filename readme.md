@@ -44,9 +44,11 @@ speed: 0,152 m/s gemeten bij de evaluatie (3 toeren, 4144 mm, met de vorige code
 | onderdeel | status |
 |---|---|
 | prototype (plan B, perfboard) | gebouwd; 3 toeren gereden |
-| voeding | **open probleem:** 3,5 V gemeten op IN en OUT van de DSN-MINI-360 (zie [gebruiksaanwijzing](gebruiksaanwijzing/readme.md#voeding-controleren-en-foutzoeken)) |
+| voeding | de robot rijdt weer (december 2026). Het eerder gemeten probleem (3,5 V op IN en OUT van de DSN-MINI-360) is dus verholpen; nieuwe spanningsmetingen zijn niet genoteerd |
 | code evaluatie | [versie evaluatie](code/finaal/versie%20evaluatie/readme.md): 3 toeren, 0,152 m/s, met analyse |
+| evaluatiecode v2 | [evaluatiecode v2](code/finaal/evaluatiecode%20v2/readme.md): neemt de krappe 180°-bocht (WIDE, LOST, BACK, DIFF), handmatig rijden; beste tijd 17,44 s, zie [parcours](parcours/readme.md) |
+| instellingen-app | [code/app](code/app/readme.md): draadloos instellen en rijden via Bluetooth, getest op de robot |
 | finale code | nieuw geschreven en gecompileerd, nog te testen op de robot; motorrichtingen en startwaarden overgenomen uit de evaluatiecode |
-| EasyEDA-schema | onvolledig (symbolen zonder verbindingen); aansluitschema als SVG beschikbaar |
+| elektronisch schema | [aansluitschema](technische%20tekeningen/elektronisch/readme.md) in EDA-stijl (SVG/PNG) met netlijst |
 | mechanische tekeningen | onderplaat als STL/DWG/DWF aanwezig (78 × 164,5 mm); PDF met maatvoering nog toe te voegen |
 | plan A (PCB) | nog niet gestart |
