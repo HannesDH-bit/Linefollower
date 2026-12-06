@@ -13,13 +13,14 @@
 | [Onderplaat_Linefollower.stl](Onderplaat_Linefollower.stl) | printbestand van de onderplaat (GitHub toont een 3D-voorbeeld) |
 | [Onderplaat_Linefollower.dwg](Onderplaat_Linefollower.dwg) | AutoCAD-tekening van de onderplaat |
 | [Onderplaat_Linefollower2.dwf](Onderplaat_Linefollower2.dwf) | DWF-export (te openen met de [Autodesk Viewer](https://viewer.autodesk.com/)) |
-| [onderplaat_bovenaanzicht.png](onderplaat_bovenaanzicht.png) | bovenaanzicht, automatisch gegenereerd uit de STL (donkerder = hoger) |
+| [onderplaat_maten.svg](onderplaat_maten.svg) | bovenaanzicht met buitenmaten, gegenereerd uit de STL |
+| [onderplaat_bovenaanzicht.png](onderplaat_bovenaanzicht.png) | bovenaanzicht als afbeelding, gegenereerd uit de STL (donkerder = hoger) |
 
-![onderplaat bovenaanzicht](onderplaat_bovenaanzicht.png)
+![onderplaat met buitenmaten](onderplaat_maten.svg)
 
 Nog toe te voegen:
 - het Inventor-model (`onderplaat final (1).ipt`) en de DXF, als die nog bestaan;
-- een **PDF-tekening met maatvoering** (exporteren uit AutoCAD of Inventor), zodat de afmetingen zonder CAD-software leesbaar zijn.
+- een **PDF-tekening met volledige maatvoering** (gatposities, uitsparingen), te exporteren uit [Onderplaat_Linefollower.dwg](Onderplaat_Linefollower.dwg) in AutoCAD. De maattekening hierboven toont enkel de buitenmaten die uit de STL berekend kunnen worden.
 
 ## Afmetingen
 | maat | waarde | bron |

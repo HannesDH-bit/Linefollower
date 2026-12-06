@@ -6,7 +6,7 @@ Een instructable is een stappenplan, zonder verdere uitleg, waarmee je de robot 
 Bestel alle componenten uit de [bill of materials](../bill%20of%20materials/readme.md).
 
 ### stap 2
-Print de onderplaat in PLA ([technische tekeningen/mechanisch](../technische%20tekeningen/mechanisch/readme.md), `Onderplaat_Linefollower2.stl`). *Printinstellingen invullen: laaghoogte, infill.*
+Print de onderplaat in PLA: [Onderplaat_Linefollower.stl](../technische%20tekeningen/mechanisch/Onderplaat_Linefollower.stl) (78 × 164,5 × 15,3 mm, zie [maattekening](../technische%20tekeningen/mechanisch/onderplaat_maten.svg)).
 
 ### stap 3
 Monteer de twee N20-motoren met de motorbeugels op de onderplaat en druk de rubberwielen op de D-assen.
