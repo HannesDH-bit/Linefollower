@@ -8,6 +8,18 @@ Bestel alle componenten uit de [bill of materials](../bill%20of%20materials/read
 ### stap 2
 Print de onderplaat in PLA: [Onderplaat_Linefollower.stl](../technische%20tekeningen/mechanisch/Onderplaat_Linefollower.stl) (78 × 164,5 × 15,3 mm, zie [maattekening](../technische%20tekeningen/mechanisch/onderplaat_maten.svg)).
 
+Aanbevolen printinstellingen (standaardwaarden voor PLA; de onderplaat is op school geprint, de exacte instellingen van die print zijn niet bekend):
+
+| instelling | waarde |
+|---|---|
+| laaghoogte | 0,2 mm |
+| wanden (perimeters) | 3 |
+| boven-/onderlagen | 4 / 4 |
+| infill | 30 %, raster of gyroïde |
+| nozzle / bed | 210 °C / 60 °C |
+| supports | alleen waar de slicer overhangen meldt |
+| oriëntatie | platte onderkant op het bed |
+
 ### stap 3
 Monteer de twee N20-motoren met de motorbeugels op de onderplaat en druk de rubberwielen op de D-assen.
 
