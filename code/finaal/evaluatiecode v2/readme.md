@@ -2,7 +2,7 @@
 
 Kopie van de [evaluatiecode](../versie%20evaluatie/readme.md) met aanpassingen voor de krappe 180°-bocht, en een commando om handmatig te rijden. De oorspronkelijke evaluatiecode blijft ongewijzigd in `versie evaluatie`.
 
-Sketch: [hoofdcode_v2/hoofdcode_v2.ino](hoofdcode_v2/hoofdcode_v2.ino). Compileert zonder waarschuwingen (16,5 kB flash, 677 B RAM).
+Sketch: [hoofdcode_v2/hoofdcode_v2.ino](hoofdcode_v2/hoofdcode_v2.ino). Compileert zonder waarschuwingen (16,5 kB flash, 677 B RAM). **Getest op de robot:** zie onderaan.
 
 ## Probleem (vastgesteld op de baan, 2026-12-06)
 In de krapste bocht (180°, onderaan het testparcours) verliet de robot telkens de lijn. De app meldde `LIJN VERLOREN`. Dat gebeurde met deze instellingen: SPEED 50, KP 0,04, KD 0,00002, MAX 110, TH 150, CYCLE 5. Met MAX 180 en KP 0,03 ging het slechter.
@@ -70,4 +70,13 @@ De [instellingen-app](../../app/readme.md) toont de nieuwe parameters automatisc
    - **slingert op rechte stukken:** `KD` hoger of `KP` lager.
 5. Verhoog `SPEED` stap voor stap. Klik op *Bewaren in EEPROM* als het goed rijdt.
 
-**Status:** gecompileerd, **nog niet getest op de robot**. De voorstelwaarden zijn een startpunt, geen meting.
+## Test op de robot (2026-12-06)
+Met deze instellingen **blijft de robot in de krappe 180°-bocht op de lijn** (vastgesteld door de bouwer op het testparcours; daarna bewaard in EEPROM en gecontroleerd met `SHOW`):
+
+| SPEED | KP | KI | KD | MAX | TH | CYCLE | DIFF | WIDE | LOST | SEARCH | BACK |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 50 | 0,03 | 0 | 0 | 180 | 150 | 5 ms | 0,5 | 4 | 300 | 60 | 60 |
+
+DIFF staat hier nog op 0,5 (oud gedrag). De oplossing kwam dus van `WIDE` (ter plaatse draaien als de lijn langs de balk ligt), samen met `BACK` en `LOST`. Met de evaluatiecode (zonder deze parameters) verliet de robot de bocht telkens.
+
+Nog niet gemeten: rondetijd en gemiddelde snelheid met deze code. Nog niet getest: de omgerekende waarden van Victor (KP 0,048, KD 0,002, DIFF 0,2) en hogere snelheden.
