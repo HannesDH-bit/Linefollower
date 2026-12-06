@@ -386,9 +386,9 @@
 <text x="1310" y="375" fill="#222" font-size="11" xml:space="preserve">   werkende evaluatiecode.</text>
 <text x="1310" y="394" fill="#222" font-size="11" xml:space="preserve">5. Motoren nooit rechtstreeks op</text>
 <text x="1310" y="413" fill="#222" font-size="11" xml:space="preserve">   VBAT (8,4 V): VMOT = 6,0 V via U3.</text>
-<text x="1310" y="432" fill="#222" font-size="11" xml:space="preserve">6. Gemeten: 3,5 V op IN en OUT van</text>
-<text x="1310" y="451" fill="#222" font-size="11" xml:space="preserve">   U3. Fout zit voor de converter</text>
-<text x="1310" y="470" fill="#222" font-size="11" xml:space="preserve">   (zie gebruiksaanwijzing).</text>
+<text x="1310" y="432" fill="#222" font-size="11" xml:space="preserve">6. Gemeten 2026-12-06: 7,2-7,9 V op de</text>
+<text x="1310" y="451" fill="#222" font-size="11" xml:space="preserve">   5V-pin van U1 i.p.v. 5 V; regelaar</text>
+<text x="1310" y="470" fill="#222" font-size="11" xml:space="preserve">   vermoedelijk defect (zie handleiding).</text>
 <text x="1310" y="489" fill="#222" font-size="11" xml:space="preserve">7. Geen BMS en geen meting van de</text>
 <text x="1310" y="508" fill="#222" font-size="11" xml:space="preserve">   batterijspanning (A0-A7 bezet).</text>
 <text x="1310" y="527" fill="#222" font-size="11" xml:space="preserve">8. Knop D10: pin-change interrupt</text>

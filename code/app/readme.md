@@ -35,4 +35,4 @@ Via de USB-kabel werkt het ook: kies dan **115200** en de COM-poort van de *USB-
 | Waarde wordt rood | Buiten het toegelaten bereik (zie kolom *betekenis*). |
 
 ## Status
-De app is getest in Edge: de pagina laadt, de antwoorden van de finale code worden correct ingelezen en de invoer wordt gecontroleerd (met voorbeeldregels in hetzelfde formaat als de firmware). **Nog niet getest met de robot zelf via Bluetooth.**
+De app is getest in Edge: de pagina laadt, de antwoorden van de finale code worden correct ingelezen en de invoer wordt gecontroleerd (met voorbeeldregels in hetzelfde formaat als de firmware). Daarna **getest op de robot via Bluetooth** (HC-06, COM4) met [evaluatiecode v2](../finaal/evaluatiecode%20v2/readme.md): verbinden, parameters aanpassen en uitlezen, en starten. De robot werd hiermee afgesteld (zie [parcours](../../parcours/readme.md)). Nog niet getest met de finale code op de robot.

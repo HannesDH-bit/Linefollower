@@ -8,7 +8,9 @@
 - Gebruik **nooit** 8,4 V rechtstreeks op de motoren; die zijn voor 6 V. De DSN-MINI-360 moet op 6,0 V ingesteld zijn.
 
 ### voeding controleren en foutzoeken
-Bij de laatste meting stond er **3,5 V op zowel de ingang als de uitgang** van de DSN-MINI-360. Een buckconverter kan alleen omlaag regelen. Als de ingang 3,5 V is, geeft hij die ongeveer door. **De fout zit dus vóór de converter.** Laat de robot zo niet rijden.
+**Laatste meting (2026-12-06): op de 5V-pin van de Nano staat 7,2–7,9 V in plaats van 5 V**, en dus ook op de VCC van de HC-06. Er is geen doorgang tussen VIN en 5V, dus vermoedelijk is de spanningsregelaar van de Nano defect. Gebruik de robot zo niet verder: de Nano, de HC-06 en de QTR-8A krijgen te veel spanning. Oplossing: een nieuwe Nano, of een tweede DSN-MINI-360 op 5,0 V op de 5V-pin, met VIN los. Meet daarna stap 8 opnieuw.
+
+Bij een eerdere meting stond er **3,5 V op zowel de ingang als de uitgang** van de DSN-MINI-360. Een buckconverter kan alleen omlaag regelen. Als de ingang 3,5 V is, geeft hij die ongeveer door. De fout zat toen dus vóór de converter. Meet je dit opnieuw, laat de robot dan niet rijden.
 
 Meet stap voor stap (multimeter op DC V, zwarte pen op batterij −). Raak nooit met één meetpen twee punten tegelijk: een kortsluiting op OUT heeft al eens een converter vernield.
 
@@ -21,7 +23,7 @@ Meet stap voor stap (multimeter op DC V, zwarte pen op batterij −). Raak nooit
 | 5 | DSN-MINI-360 IN+ | zelfde als stap 2 | bedrading tussen schakelaar en converter |
 | 6 | DSN-MINI-360 OUT+, **zonder** DRV8833/motoren | 6,0 V (bijregelen met de trimpotentiometer) | OUT ≈ IN en niet regelbaar: converter defect |
 | 7 | OUT+ met motoren draaiend (`test both 200`) | > 5,7 V | zakt sterk: batterij leeg, slecht contact, of de motoren trekken te veel stroom |
-| 8 | Nano 5V-pin | 4,8–5,1 V | VIN te laag (< 7 V) |
+| 8 | Nano 5V-pin | 4,8–5,1 V | te laag: VIN te laag (< 7 V); te hoog (batterijspanning): regelaar van de Nano vermoedelijk defect, meteen uitschakelen |
 
 Noteer de meetresultaten in [technische tekeningen/elektronisch](../technische%20tekeningen/elektronisch/readme.md).
 
