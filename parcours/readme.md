@@ -13,8 +13,8 @@ Bij de evaluatie werd gereden op een parcours van **4144 mm** per toer.
 | datum | parcours | toeren | totale tijd | gemiddelde snelheid | instellingen (power / kp / kd) | opmerking |
 |---|---|---|---|---|---|---|
 | (evaluatie) | 4144 mm | 3 | 81,68 s | 0,152 m/s | oude code | 3 toeren gereden, onder 0,3 m/s |
-| 2026-12-06 | 4144 mm (testbaan thuis) | nog te bevestigen | 17,44 s | volgt zodra het aantal toeren bevestigd is | evaluatiecode v2: SPEED 120 / KP 0,045 / KD 0,005 (volledige set hieronder) | stopwatch |
-| 2026-12-06 | 4144 mm (testbaan thuis) | nog te bevestigen | **16,58 s** | volgt zodra het aantal toeren bevestigd is | evaluatiecode v2: SPEED 120 / KP 0,045 / KD 0,005 / **FAST 70** | **beste tijd tot nu toe**, stopwatch |
+| 2026-12-06 | 4144 mm (testbaan thuis) | 3 | 17,44 s | 0,713 m/s | evaluatiecode v2: SPEED 120 / KP 0,045 / KD 0,005 (volledige set hieronder) | stopwatch |
+| 2026-12-06 | 4144 mm (testbaan thuis) | 3 | **16,58 s** | **0,750 m/s** | evaluatiecode v2: SPEED 120 / KP 0,045 / KD 0,005 / **FAST 70** | **beste tijd tot nu toe**, stopwatch |
 
 ### Instellingen (evaluatiecode v2, 2026-12-06)
 | tijd | SPEED | KP | KI | KD | MAX | TH | CYCLE | DIFF | WIDE | LOST | SEARCH | BACK | FAST |

@@ -18,11 +18,11 @@ batteries: 2 × DMEGC INR18650-25P in serie (2S, 7,2 V nominaal, 2500 mAh), moto
 
 wireless communication: HC-06 Bluetooth Classic (SPP), 9600 baud
 
-distance sensor - motors: *te meten*
+distance sensor - motors: 124 mm (sensor tot midden van de motoras)
 
-weight: *te wegen*
+weight: 216 g
 
-speed: 0,152 m/s gemeten bij de evaluatie (3 toeren, 4144 mm, met de vorige code). Nieuwe meting volgt.
+speed: **0,75 m/s** gemiddeld (3 toeren van 4144 mm in 16,58 s, stopwatch, testbaan thuis, 2026-12-06, evaluatiecode v2). Bij de evaluatie was dat 0,152 m/s met de vorige code.
 
 ## inhoud
 
@@ -46,7 +46,7 @@ speed: 0,152 m/s gemeten bij de evaluatie (3 toeren, 4144 mm, met de vorige code
 | prototype (plan B, perfboard) | gebouwd; 3 toeren gereden |
 | voeding | **open probleem (gemeten 2026-12-06):** op de 5V-pin van de Nano staat de batterijspanning (7,2–7,9 V) in plaats van 5 V; geen doorgang tussen VIN en 5V met de spanning uit, dus vermoedelijk is de spanningsregelaar van de Nano defect. Ook de HC-06 en de QTR-8A krijgen daardoor te veel spanning. Oplossing: nieuwe Nano, of een tweede DSN-MINI-360 op 5,0 V op de 5V-pin (VIN los) |
 | code evaluatie | [versie evaluatie](code/finaal/versie%20evaluatie/readme.md): 3 toeren, 0,152 m/s, met analyse |
-| evaluatiecode v2 | [evaluatiecode v2](code/finaal/evaluatiecode%20v2/readme.md): neemt de krappe 180°-bocht (WIDE, LOST, BACK, DIFF), handmatig rijden; beste tijd 16,58 s, zie [parcours](parcours/readme.md) |
+| evaluatiecode v2 | [evaluatiecode v2](code/finaal/evaluatiecode%20v2/readme.md): neemt de krappe 180°-bocht (WIDE, LOST, BACK, DIFF), handmatig rijden; beste tijd 16,58 s voor 3 toeren (0,75 m/s), zie [parcours](parcours/readme.md) |
 | instellingen-app | [code/app](code/app/readme.md): draadloos instellen en rijden via Bluetooth, getest op de robot |
 | finale code | nieuw geschreven en gecompileerd, nog te testen op de robot; motorrichtingen en startwaarden overgenomen uit de evaluatiecode |
 | elektronisch schema | [aansluitschema](technische%20tekeningen/elektronisch/readme.md) in EDA-stijl (SVG/PNG) met netlijst |
