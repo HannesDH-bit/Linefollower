@@ -82,4 +82,4 @@ Met deze instellingen **blijft de robot in de krappe 180°-bocht op de lijn**. E
 
 DIFF staat hier nog op 0,5 (oud gedrag). De oplossing kwam dus van `WIDE` (ter plaatse draaien als de lijn langs de balk ligt), samen met `BACK` en `LOST`. Met de evaluatiecode (zonder deze parameters) verliet de robot de bocht telkens.
 
-Nog niet gemeten: rondetijd en gemiddelde snelheid met deze code. Nog niet getest: DIFF 0,2 en KP 0,048 (omgerekende waarden van Victor), en SPEED boven 75.
+FAST getest op de robot: met FAST 70 daalde de beste tijd van 17,44 s naar 16,58 s (zie [parcours](../../../parcours/readme.md)). Gemiddelde snelheid volgt zodra het aantal toeren per meting bevestigd is. Nog niet getest: DIFF 0,2 en KP 0,048 (omgerekende waarden van Victor), en SPEED boven 75.

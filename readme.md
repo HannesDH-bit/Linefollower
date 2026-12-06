@@ -44,9 +44,9 @@ speed: 0,152 m/s gemeten bij de evaluatie (3 toeren, 4144 mm, met de vorige code
 | onderdeel | status |
 |---|---|
 | prototype (plan B, perfboard) | gebouwd; 3 toeren gereden |
-| voeding | de robot rijdt weer (december 2026). Het eerder gemeten probleem (3,5 V op IN en OUT van de DSN-MINI-360) is dus verholpen; nieuwe spanningsmetingen zijn niet genoteerd |
+| voeding | **open probleem (gemeten 2026-12-06):** op de 5V-pin van de Nano staat de batterijspanning (7,2–7,9 V) in plaats van 5 V; geen doorgang tussen VIN en 5V met de spanning uit, dus vermoedelijk is de spanningsregelaar van de Nano defect. Ook de HC-06 en de QTR-8A krijgen daardoor te veel spanning. Oplossing: nieuwe Nano, of een tweede DSN-MINI-360 op 5,0 V op de 5V-pin (VIN los) |
 | code evaluatie | [versie evaluatie](code/finaal/versie%20evaluatie/readme.md): 3 toeren, 0,152 m/s, met analyse |
-| evaluatiecode v2 | [evaluatiecode v2](code/finaal/evaluatiecode%20v2/readme.md): neemt de krappe 180°-bocht (WIDE, LOST, BACK, DIFF), handmatig rijden; beste tijd 17,44 s, zie [parcours](parcours/readme.md) |
+| evaluatiecode v2 | [evaluatiecode v2](code/finaal/evaluatiecode%20v2/readme.md): neemt de krappe 180°-bocht (WIDE, LOST, BACK, DIFF), handmatig rijden; beste tijd 16,58 s, zie [parcours](parcours/readme.md) |
 | instellingen-app | [code/app](code/app/readme.md): draadloos instellen en rijden via Bluetooth, getest op de robot |
 | finale code | nieuw geschreven en gecompileerd, nog te testen op de robot; motorrichtingen en startwaarden overgenomen uit de evaluatiecode |
 | elektronisch schema | [aansluitschema](technische%20tekeningen/elektronisch/readme.md) in EDA-stijl (SVG/PNG) met netlijst |
