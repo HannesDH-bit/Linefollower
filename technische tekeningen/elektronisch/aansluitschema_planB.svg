@@ -284,7 +284,7 @@
 <polyline points="300,460 250,460 250,472 " fill="none" stroke="#008800" stroke-width="1.8" stroke-linejoin="round"/>
 <g stroke="#8b0000" stroke-width="1.8"><line x1="238" y1="472" x2="262" y2="472"/><line x1="243" y1="477" x2="257" y2="477"/><line x1="248" y1="482" x2="252" y2="482"/></g>
 <g stroke="#0000c0" stroke-width="1.5"><line x1="296" y1="484" x2="304" y2="492"/><line x1="296" y1="492" x2="304" y2="484"/></g>
-<text x="296" y="503" fill="#666" font-size="10" text-anchor="end">J1 (zie noot 3)</text>
+<text x="296" y="503" fill="#666" font-size="10" text-anchor="end">EEP open (noot 3)</text>
 <g stroke="#0000c0" stroke-width="1.5"><line x1="296" y1="680" x2="304" y2="688"/><line x1="296" y1="688" x2="304" y2="680"/></g>
 <polyline points="300,544 240,544 240,518 200,518 200,538 " fill="none" stroke="#008800" stroke-width="1.8" stroke-linejoin="round"/>
 <polyline points="300,572 270,572 270,600 200,600 200,578 " fill="none" stroke="#008800" stroke-width="1.8" stroke-linejoin="round"/>
@@ -377,9 +377,9 @@
 <text x="1310" y="204" fill="#222" font-size="11" xml:space="preserve">   PWM: nooit analogWrite op D2.</text>
 <text x="1310" y="223" fill="#222" font-size="11" xml:space="preserve">3. DRV8833-module: VCC = VM (motor-</text>
 <text x="1310" y="242" fill="#222" font-size="11" xml:space="preserve">   voeding), geen 5 V-logica.</text>
-<text x="1310" y="261" fill="#222" font-size="11" xml:space="preserve">   EEP = nSLEEP, ingeschakeld via</text>
-<text x="1310" y="280" fill="#222" font-size="11" xml:space="preserve">   jumper J1 (en); stand van J1 op de</text>
-<text x="1310" y="299" fill="#222" font-size="11" xml:space="preserve">   robot nog te controleren.</text>
+<text x="1310" y="261" fill="#222" font-size="11" xml:space="preserve">   EEP = nSLEEP, niet aangesloten.</text>
+<text x="1310" y="280" fill="#222" font-size="11" xml:space="preserve">   J1 niet zelf gesoldeerd; module reed,</text>
+<text x="1310" y="299" fill="#222" font-size="11" xml:space="preserve">   dus af fabriek ingeschakeld (en).</text>
 <text x="1310" y="318" fill="#222" font-size="11" xml:space="preserve">   ULT = nFAULT, niet aangesloten.</text>
 <text x="1310" y="337" fill="#222" font-size="11" xml:space="preserve">4. M1 rechts (OUT1/OUT2), M2 links</text>
 <text x="1310" y="356" fill="#222" font-size="11" xml:space="preserve">   (OUT3/OUT4), afgeleid uit de</text>

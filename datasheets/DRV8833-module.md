@@ -22,7 +22,7 @@ De robot gebruikt een zwart breakoutbord met de TI DRV8833-chip, 6 pinnen per zi
 | rechts | ULT | foutmelding | nFAULT (open drain, laag bij overstroom/oververhitting) | niet aangesloten |
 
 - **VCC is geen 5 V-logicavoeding.** De DRV8833 heeft één voedingspin (VM) en maakt de logicaspanning intern. De ingangen IN1–IN4 accepteren de 5 V-signalen van de Nano rechtstreeks.
-- **J1 ("en / sleep"):** soldeerjumper naast EEP op de print. De opdruk geeft aan dat J1 de keuze maakt tussen altijd ingeschakeld (*en*) en sturing via de EEP-pin (*sleep*). **Te controleren op jouw module:** is J1 dichtgesoldeerd, of is EEP verbonden met VCC/5 V? Als EEP en J1 allebei open zijn, staat de chip in slaapstand en draaien de motoren niet. Omdat de robot al 3 toeren reed, is de driver in de huidige bedrading ingeschakeld.
+- **J1 ("en / sleep"):** soldeerjumper naast EEP op de print. De opdruk geeft aan dat J1 de keuze maakt tussen altijd ingeschakeld (*en*) en sturing via de EEP-pin (*sleep*). **Op deze robot:** J1 is niet zelf dichtgesoldeerd (volgens de bouwer) en EEP is niet aangesloten. Toch reed de robot 3 toeren met de evaluatiecode, dus de chip is in deze toestand ingeschakeld: de module staat af fabriek op *en*. Dat is afgeleid, niet gemeten. Controle: meet met de voeding aan de spanning tussen EEP en GND. Hoog (ongeveer VCC) = ingeschakeld, 0 V = slaapstand.
 - **Links/rechts:** volgens de werkende [evaluatiecode](../code/finaal/versie%20evaluatie/readme.md) wordt de linkermotor via IN3/IN4 aangestuurd, dus zit hij op OUT3/OUT4. De rechtermotor zit op OUT1/OUT2.
 - Stroom: max. 1,5 A RMS / 2 A piek per H-brug; de chip heeft overstroom-, oververhittings- en onderspanningsbeveiliging, gemeld via nFAULT (ULT).
 
