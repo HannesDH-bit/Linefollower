@@ -1,0 +1,1608 @@
+#include <SoftwareSerial.h>
+#include <EEPROM.h>
+#include <math.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+
+// ============================================================
+// LINEFOLLOWER - BAANTEST MET BLUETOOTH EN EEPROM
+//
+// Arduino Nano ATmega328P
+// QTR-8A
+// DRV8833
+// HC-06
+//
+// Functies:
+// - Kalibratie van 8 analoge sensoren
+// - Genormaliseerde lijnpositie
+// - PID-regeling
+// - Instelbare cyclustijd
+// - Parameters wijzigen via Bluetooth of USB
+// - Parameters bewaren in EEPROM
+// - Start/stop via knop en Bluetooth
+// - LED AAN wanneer zwart gedetecteerd wordt
+// - Stoppen wanneer lijn verloren raakt
+//
+// VERSIE 2 (aanpassingen t.o.v. de evaluatiecode):
+// - LOST:   bij lijnverlies niet meteen stoppen, maar LOST ms
+//           verder draaien naar de kant waar de lijn het laatst
+//           was (bv. in een scherpe bocht van 180 graden).
+//           LOST=0 = oud gedrag (meteen stoppen).
+// - SEARCH: PWM van het buitenwiel tijdens dat zoeken.
+// - BACK:   binnenwiel mag tot -BACK achteruit draaien in scherpe
+//           bochten en tijdens het zoeken. BACK=0 = oud gedrag.
+// - EEPROM-versie 2; opgeslagen versie-1-instellingen worden
+//   overgenomen (SPEED, KP, ... blijven behouden).
+// ============================================================
+
+
+// ============================================================
+// PINNEN
+// ============================================================
+
+// QTR-8A
+const byte SENSOR_PINS[8] = {
+  A0, A1, A2, A3, A4, A5, A6, A7
+};
+
+const byte QTR_LEDON = 13;
+
+// Linker motor - Gearmotor 1
+const byte M1_IN4 = 2;
+const byte M1_IN3 = 3;
+
+// Rechter motor - Gearmotor 2
+const byte M2_IN2 = 5;
+const byte M2_IN1 = 6;
+
+// Fysieke knop
+const byte BUTTON_PIN = 10;
+
+// Witte LED
+const byte LED_PIN = 12;
+
+// Bluetooth
+SoftwareSerial bluetooth(7, 8);  // RX, TX
+
+
+// ============================================================
+// EEPROM-INSTELLINGEN
+// ============================================================
+
+const uint32_t EEPROM_MAGIC = 0x4C463031UL;
+const uint16_t SETTINGS_VERSION = 2;
+
+struct Settings
+{
+  uint32_t magic;
+  uint16_t version;
+
+  int16_t baseSpeed;
+  int16_t maxSpeed;
+
+  float kp;
+  float ki;
+  float kd;
+
+  int16_t blackThreshold;
+  uint16_t cycleMs;
+
+  uint8_t debug;
+  uint8_t reverseSteering;
+
+  // Nieuw in versie 2
+  uint16_t lostMs;       // zoektijd na lijnverlies [ms], 0 = meteen stoppen
+  int16_t searchSpeed;   // PWM buitenwiel tijdens zoeken
+  int16_t backMax;       // max. PWM achteruit voor het binnenwiel, 0 = nooit
+
+  uint16_t checksum;
+};
+
+// Opbouw van versie 1 (evaluatiecode), alleen om oude
+// EEPROM-instellingen over te nemen.
+struct SettingsV1
+{
+  uint32_t magic;
+  uint16_t version;
+  int16_t baseSpeed;
+  int16_t maxSpeed;
+  float kp;
+  float ki;
+  float kd;
+  int16_t blackThreshold;
+  uint16_t cycleMs;
+  uint8_t debug;
+  uint8_t reverseSteering;
+  uint16_t checksum;
+};
+
+Settings settings;
+
+
+// ============================================================
+// OVERIGE CONSTANTEN
+// ============================================================
+
+// Midden van de acht sensoren
+const int LINE_CENTER = 3500;
+
+// De individuele sensorwaarden worden na kalibratie
+// genormaliseerd tussen 0 en 1000.
+const int NORMALIZED_MIN_RANGE = 100;
+
+// Debug maximaal vijfmaal per seconde
+const unsigned long DEBUG_INTERVAL_MS = 200;
+
+// Sensorcalibratie duurt 5 seconden
+const unsigned long CALIBRATION_MS = 5000;
+
+
+// ============================================================
+// STATUS
+// ============================================================
+
+bool running = false;
+bool lineDetected = false;
+
+int sensorRaw[8];
+int sensorNormalized[8];
+
+int sensorMin[8];
+int sensorMax[8];
+
+int currentPosition = LINE_CENTER;
+
+float previousError = 0.0f;
+float integral = 0.0f;
+
+// Kant waar de lijn het laatst gezien werd (zelfde teken als de fout):
+// +1 / -1, 0 = nog onbekend
+int8_t lastSide = 0;
+
+// Zoeken na lijnverlies
+bool searching = false;
+unsigned long lostSinceMs = 0;
+
+// Laatst aangestuurde PWM-waarden
+int lastLeftSpeed = 0;
+int lastRightSpeed = 0;
+
+// Tijd
+unsigned long lastCycleUs = 0;
+unsigned long lastDebugMs = 0;
+
+// Knop
+bool lastButtonReading = LOW;
+bool stableButtonState = LOW;
+
+unsigned long lastButtonChangeMs = 0;
+const unsigned long BUTTON_DEBOUNCE_MS = 30;
+
+// Commando-buffers
+char btBuffer[40];
+byte btLength = 0;
+
+char usbBuffer[40];
+byte usbLength = 0;
+
+
+// ============================================================
+// STANDAARDINSTELLINGEN
+// ============================================================
+
+void setDefaultSettings()
+{
+  // Initialiseer alle bytes, ook eventuele padding.
+  memset(&settings, 0, sizeof(settings));
+
+  settings.magic = EEPROM_MAGIC;
+  settings.version = SETTINGS_VERSION;
+
+  settings.baseSpeed = 100;
+  settings.maxSpeed = 180;
+
+  settings.kp = 0.030f;
+  settings.ki = 0.000f;
+  settings.kd = 0.000f;
+
+  // Uit jouw werkelijke QTR-metingen:
+  // wit ongeveer 30
+  // zwart vanaf ongeveer 150
+  settings.blackThreshold = 150;
+
+  settings.cycleMs = 5;
+
+  settings.debug = 0;
+  settings.reverseSteering = 0;
+
+  // Nieuw in versie 2: voorstelwaarden, nog af te stellen op de baan
+  settings.lostMs = 300;
+  settings.searchSpeed = 60;
+  settings.backMax = 60;
+}
+
+
+// ============================================================
+// EEPROM-CHECKSUM
+// ============================================================
+
+uint16_t calculateChecksum(const Settings &data)
+{
+  const byte *bytes = (const byte *)&data;
+
+  const size_t count =
+    offsetof(Settings, checksum);
+
+  uint16_t result = 0xA55A;
+
+  for (size_t i = 0; i < count; i++)
+  {
+    result = (uint16_t)(
+      (result << 5) |
+      (result >> 11)
+    );
+
+    result ^= bytes[i];
+  }
+
+  return result;
+}
+
+
+// ============================================================
+// INSTELLINGEN VALIDEREN
+// ============================================================
+
+bool validSettings(const Settings &data)
+{
+  if (data.magic != EEPROM_MAGIC)
+    return false;
+
+  if (data.version != SETTINGS_VERSION)
+    return false;
+
+  if (data.checksum != calculateChecksum(data))
+    return false;
+
+  if (data.baseSpeed < 0 || data.baseSpeed > 255)
+    return false;
+
+  if (data.maxSpeed < 1 || data.maxSpeed > 255)
+    return false;
+
+  if (isnan(data.kp) || isinf(data.kp) ||
+      data.kp < 0 || data.kp > 1)
+    return false;
+
+  if (isnan(data.ki) || isinf(data.ki) ||
+      data.ki < 0 || data.ki > 1)
+    return false;
+
+  if (isnan(data.kd) || isinf(data.kd) ||
+      data.kd < 0 || data.kd > 1)
+    return false;
+
+  if (data.blackThreshold < 50 ||
+      data.blackThreshold > 950)
+    return false;
+
+  if (data.cycleMs < 3 || data.cycleMs > 30)
+    return false;
+
+  if (data.debug > 1 || data.reverseSteering > 1)
+    return false;
+
+  if (data.lostMs > 2000)
+    return false;
+
+  if (data.searchSpeed < 0 || data.searchSpeed > 255)
+    return false;
+
+  if (data.backMax < 0 || data.backMax > 255)
+    return false;
+
+  return true;
+}
+
+
+// ============================================================
+// EEPROM OPSLAAN
+// ============================================================
+
+void saveSettings()
+{
+  settings.magic = EEPROM_MAGIC;
+  settings.version = SETTINGS_VERSION;
+
+  settings.checksum = calculateChecksum(settings);
+
+  EEPROM.put(0, settings);
+}
+
+
+// ============================================================
+// EEPROM INLADEN
+// ============================================================
+
+bool loadSettings()
+{
+  Settings loaded;
+
+  EEPROM.get(0, loaded);
+
+  if (validSettings(loaded))
+  {
+    settings = loaded;
+    return true;
+  }
+
+  // Oude instellingen van de evaluatiecode (versie 1) overnemen.
+  // De checksum van versie 1 wordt met dezelfde formule berekend,
+  // over alle bytes voor het veld 'checksum'.
+  SettingsV1 old;
+
+  EEPROM.get(0, old);
+
+  if (old.magic != EEPROM_MAGIC || old.version != 1)
+    return false;
+
+  const byte *bytes = (const byte *)&old;
+  uint16_t sum = 0xA55A;
+
+  for (size_t i = 0; i < offsetof(SettingsV1, checksum); i++)
+  {
+    sum = (uint16_t)((sum << 5) | (sum >> 11));
+    sum ^= bytes[i];
+  }
+
+  if (sum != old.checksum)
+    return false;
+
+  Settings migrated = settings;      // nieuwe velden: standaardwaarden
+
+  migrated.baseSpeed = old.baseSpeed;
+  migrated.maxSpeed = old.maxSpeed;
+  migrated.kp = old.kp;
+  migrated.ki = old.ki;
+  migrated.kd = old.kd;
+  migrated.blackThreshold = old.blackThreshold;
+  migrated.cycleMs = old.cycleMs;
+  migrated.debug = old.debug;
+  migrated.reverseSteering = old.reverseSteering;
+  migrated.magic = EEPROM_MAGIC;
+  migrated.version = SETTINGS_VERSION;
+  migrated.checksum = calculateChecksum(migrated);
+
+  if (!validSettings(migrated))
+    return false;
+
+  settings = migrated;
+
+  return true;
+}
+
+
+// ============================================================
+// MOTOREN STOPPEN
+// ============================================================
+
+void stopMotors()
+{
+  digitalWrite(M1_IN4, LOW);
+  digitalWrite(M1_IN3, LOW);
+
+  digitalWrite(M2_IN2, LOW);
+  digitalWrite(M2_IN1, LOW);
+
+  lastLeftSpeed = 0;
+  lastRightSpeed = 0;
+}
+
+
+// ============================================================
+// LINKER MOTOR - CORRECTE VOORUITRICHTING
+//
+// Links = OUT1 / OUT2
+// D2 = HIGH
+// D3 = inverse PWM
+// ============================================================
+
+void setLeftMotor(int speedMotor)
+{
+  speedMotor = constrain(speedMotor, -255, 255);
+
+  if (speedMotor == 0)
+  {
+    digitalWrite(M1_IN4, LOW);
+    digitalWrite(M1_IN3, LOW);
+  }
+  else if (speedMotor > 0)
+  {
+    digitalWrite(M1_IN4, HIGH);
+
+    analogWrite(
+      M1_IN3,
+      255 - speedMotor
+    );
+  }
+  else
+  {
+    // Achteruit (versie 2). D2 (IN4) heeft geen PWM en blijft
+    // dus digitaal: IN4 LOW, PWM op IN3 (D3).
+    // DRV8833: andere draairichting, fast decay.
+    digitalWrite(M1_IN4, LOW);
+
+    analogWrite(
+      M1_IN3,
+      -speedMotor
+    );
+  }
+
+  lastLeftSpeed = speedMotor;
+}
+
+
+// ============================================================
+// RECHTER MOTOR - CORRECTE VOORUITRICHTING
+//
+// Rechts = OUT3 / OUT4
+// D5 = PWM
+// D6 = LOW
+// ============================================================
+
+void setRightMotor(int speedMotor)
+{
+  speedMotor = constrain(speedMotor, -255, 255);
+
+  if (speedMotor == 0)
+  {
+    digitalWrite(M2_IN2, LOW);
+    digitalWrite(M2_IN1, LOW);
+  }
+  else if (speedMotor > 0)
+  {
+    digitalWrite(M2_IN1, LOW);
+
+    analogWrite(
+      M2_IN2,
+      speedMotor
+    );
+  }
+  else
+  {
+    // Achteruit (versie 2): IN2 LOW, PWM op IN1 (D6).
+    digitalWrite(M2_IN2, LOW);
+
+    analogWrite(
+      M2_IN1,
+      -speedMotor
+    );
+  }
+
+  lastRightSpeed = speedMotor;
+}
+
+
+// ============================================================
+// BEIDE MOTOREN
+// ============================================================
+
+void setMotors(int leftSpeed, int rightSpeed)
+{
+  setLeftMotor(leftSpeed);
+  setRightMotor(rightSpeed);
+}
+
+
+// ============================================================
+// PID-STATUS RESETTEN
+// ============================================================
+
+void resetPID()
+{
+  previousError = 0.0f;
+  integral = 0.0f;
+
+  // Versie 2: zoektoestand wissen
+  lastSide = 0;
+  searching = false;
+}
+
+
+// ============================================================
+// ROBOT STARTEN
+// ============================================================
+
+void startRobot()
+{
+  // Eerst controleren of de lijn gezien wordt.
+  // De regelcyclus zal daarna beslissen of rijden mag.
+  resetPID();
+
+  running = true;
+
+  Serial.println(F("START"));
+  bluetooth.println(F("START"));
+}
+
+
+// ============================================================
+// ROBOT STOPPEN
+// ============================================================
+
+void stopRobot()
+{
+  running = false;
+
+  stopMotors();
+  resetPID();
+
+  Serial.println(F("STOP"));
+  bluetooth.println(F("STOP"));
+}
+
+
+// ============================================================
+// SENSORWAARDEN UITLEZEN EN LIJN DETECTEREN
+//
+// BELANGRIJK:
+// De LED volgt de RAW zwartdetectie.
+// Hierdoor brandt de LED ook wanneer de robot stil staat.
+// ============================================================
+
+void readSensors()
+{
+  lineDetected = false;
+
+  for (int i = 0; i < 8; i++)
+  {
+    int raw = analogRead(SENSOR_PINS[i]);
+
+    sensorRaw[i] = raw;
+
+    // Zwart detecteren uit jouw metingen
+    if (raw >= settings.blackThreshold)
+    {
+      lineDetected = true;
+    }
+
+    // Genormaliseerde waarde bepalen
+    int range = sensorMax[i] - sensorMin[i];
+
+    long normalized;
+
+    if (range >= NORMALIZED_MIN_RANGE)
+    {
+      normalized =
+        ((long)raw - sensorMin[i]) *
+        1000L / range;
+    }
+    else
+    {
+      // Veilige benadering wanneer een sensor
+      // tijdens de kalibratie onvoldoende contrast zag.
+      // Gebaseerd op jouw gemeten wit/zwartwaarden.
+      normalized =
+        ((long)raw - 30L) *
+        1000L / 800L;
+    }
+
+    sensorNormalized[i] = constrain(
+      normalized,
+      0L,
+      1000L
+    );
+  }
+
+  // WITTE LED:
+  // Minstens 1 sensor zwart = AAN
+  // Alle sensoren wit = UIT
+  digitalWrite(
+    LED_PIN,
+    lineDetected ? HIGH : LOW
+  );
+}
+
+
+// ============================================================
+// LIJNPOSITIE BEPALEN
+//
+// A0 =    0
+// A1 = 1000
+// A2 = 2000
+// A3 = 3000
+// A4 = 4000
+// A5 = 5000
+// A6 = 6000
+// A7 = 7000
+//
+// Gewenste positie = 3500
+// ============================================================
+
+int calculateLinePosition()
+{
+  long weightedSum = 0;
+  long totalWeight = 0;
+
+  for (int i = 0; i < 8; i++)
+  {
+    // Alleen sensoren die echt voldoende zwart zien
+    // gebruiken voor de lijnpositie.
+    if (sensorRaw[i] >= settings.blackThreshold)
+    {
+      long weight = sensorNormalized[i];
+
+      weightedSum +=
+        weight * (i * 1000L);
+
+      totalWeight += weight;
+    }
+  }
+
+  if (totalWeight == 0)
+  {
+    return LINE_CENTER;
+  }
+
+  return (int)(weightedSum / totalWeight);
+}
+
+
+// ============================================================
+// SENSOREN KALIBREREN
+//
+// Beweeg gedurende 5 seconden alle sensoren
+// over wit en zwart.
+//
+// Motoren zijn tijdens kalibratie uitgeschakeld.
+// ============================================================
+
+void calibrateSensors()
+{
+  running = false;
+  stopMotors();
+  resetPID();
+
+  Serial.println(F("KALIBRATIE GESTART"));
+  bluetooth.println(F("KALIBRATIE GESTART"));
+
+  for (int i = 0; i < 8; i++)
+  {
+    sensorMin[i] = 1023;
+    sensorMax[i] = 0;
+  }
+
+  unsigned long startTime = millis();
+
+  while (millis() - startTime < CALIBRATION_MS)
+  {
+    bool blackNow = false;
+
+    for (int i = 0; i < 8; i++)
+    {
+      int raw = analogRead(SENSOR_PINS[i]);
+
+      if (raw < sensorMin[i])
+        sensorMin[i] = raw;
+
+      if (raw > sensorMax[i])
+        sensorMax[i] = raw;
+
+      if (raw >= settings.blackThreshold)
+        blackNow = true;
+    }
+
+    // Ook tijdens kalibratie:
+    // LED aan als zwart gezien wordt.
+    digitalWrite(
+      LED_PIN,
+      blackNow ? HIGH : LOW
+    );
+
+    delay(2);
+  }
+
+  Serial.println(F("KALIBRATIE KLAAR"));
+
+  for (int i = 0; i < 8; i++)
+  {
+    Serial.print(F("Sensor "));
+    Serial.print(i + 1);
+
+    Serial.print(F(": MIN="));
+    Serial.print(sensorMin[i]);
+
+    Serial.print(F(" MAX="));
+    Serial.println(sensorMax[i]);
+
+    if ((sensorMax[i] - sensorMin[i]) < 100)
+    {
+      Serial.println(
+        F("WAARSCHUWING: sensor zag weinig contrast")
+      );
+    }
+  }
+
+  bluetooth.println(F("KALIBRATIE KLAAR"));
+
+  lastCycleUs = micros();
+}
+
+
+// ============================================================
+// HUIDIGE INSTELLINGEN TONEN
+// ============================================================
+
+void showSettings(Stream &port)
+{
+  port.println();
+  port.println(F("=== INSTELLINGEN ==="));
+
+  port.print(F("KP="));
+  port.println(settings.kp, 5);
+
+  port.print(F("KI="));
+  port.println(settings.ki, 5);
+
+  port.print(F("KD="));
+  port.println(settings.kd, 5);
+
+  port.print(F("SPEED="));
+  port.println(settings.baseSpeed);
+
+  port.print(F("MAX="));
+  port.println(settings.maxSpeed);
+
+  port.print(F("TH="));
+  port.println(settings.blackThreshold);
+
+  port.print(F("CYCLE="));
+  port.println(settings.cycleMs);
+
+  port.print(F("DEBUG="));
+  port.println(settings.debug);
+
+  port.print(F("REV="));
+  port.println(settings.reverseSteering);
+
+  port.print(F("LOST="));
+  port.println(settings.lostMs);
+
+  port.print(F("SEARCH="));
+  port.println(settings.searchSpeed);
+
+  port.print(F("BACK="));
+  port.println(settings.backMax);
+
+  port.print(F("RUNNING="));
+  port.println(running ? 1 : 0);
+
+  port.print(F("BLACK="));
+  port.println(lineDetected ? 1 : 0);
+
+  port.println(F("===================="));
+}
+
+
+// ============================================================
+// HULPFUNCTIE: GETAL LEZEN
+//
+// Controleert ook of het volledige getal geldig is.
+// ============================================================
+
+bool parseNumber(const char *text, float &result)
+{
+  if (text == NULL || text[0] == '\0')
+    return false;
+
+  char *endPointer;
+
+  double value = strtod(text, &endPointer);
+
+  if (endPointer == text)
+    return false;
+
+  if (*endPointer != '\0')
+    return false;
+
+  if (isnan(value) || isinf(value))
+    return false;
+
+  result = (float)value;
+
+  return true;
+}
+
+
+// ============================================================
+// COMMANDO VERWERKEN
+// ============================================================
+
+void processCommand(char *command, Stream &port)
+{
+  // Spaties aan het begin overslaan
+  while (*command == ' ' || *command == '\t')
+  {
+    command++;
+  }
+
+  // Hoofdletters
+  for (char *p = command; *p; p++)
+  {
+    if (*p >= 'a' && *p <= 'z')
+      *p -= 32;
+  }
+
+  // Spaties achteraan verwijderen
+  int len = strlen(command);
+
+  while (len > 0 &&
+         (command[len - 1] == ' ' ||
+          command[len - 1] == '\t'))
+  {
+    command[--len] = '\0';
+  }
+
+  if (len == 0)
+    return;
+
+
+  // ----------------------------------------------------------
+  // START / STOP
+  // ----------------------------------------------------------
+
+  if (strcmp(command, "START") == 0 ||
+      strcmp(command, "1") == 0)
+  {
+    startRobot();
+    return;
+  }
+
+  if (strcmp(command, "STOP") == 0 ||
+      strcmp(command, "0") == 0)
+  {
+    stopRobot();
+    return;
+  }
+
+
+  // ----------------------------------------------------------
+  // SHOW
+  // ----------------------------------------------------------
+
+  if (strcmp(command, "SHOW") == 0)
+  {
+    showSettings(port);
+    return;
+  }
+
+
+  // ----------------------------------------------------------
+  // LOSSE PARAMETER OPVRAGEN
+  // ----------------------------------------------------------
+
+  if (strcmp(command, "KP?") == 0)
+  {
+    port.print(F("KP="));
+    port.println(settings.kp, 5);
+    return;
+  }
+
+  if (strcmp(command, "KI?") == 0)
+  {
+    port.print(F("KI="));
+    port.println(settings.ki, 5);
+    return;
+  }
+
+  if (strcmp(command, "KD?") == 0)
+  {
+    port.print(F("KD="));
+    port.println(settings.kd, 5);
+    return;
+  }
+
+
+  // ----------------------------------------------------------
+  // SAVE
+  // ----------------------------------------------------------
+
+  if (strcmp(command, "SAVE") == 0)
+  {
+    saveSettings();
+
+    port.println(F("OPGESLAGEN IN EEPROM"));
+    return;
+  }
+
+
+  // ----------------------------------------------------------
+  // LOAD
+  // ----------------------------------------------------------
+
+  if (strcmp(command, "LOAD") == 0)
+  {
+    // Eerst veilig stoppen.
+    running = false;
+    stopMotors();
+    resetPID();
+
+    if (loadSettings())
+    {
+      port.println(F("EEPROM INSTELLINGEN GELADEN"));
+    }
+    else
+    {
+      port.println(F("GEEN GELDIGE EEPROM INSTELLINGEN"));
+    }
+
+    return;
+  }
+
+
+  // ----------------------------------------------------------
+  // DEFAULT
+  // ----------------------------------------------------------
+
+  if (strcmp(command, "DEFAULT") == 0)
+  {
+    running = false;
+    stopMotors();
+    resetPID();
+
+    setDefaultSettings();
+
+    port.println(F("STANDAARDINSTELLINGEN HERSTELD"));
+    port.println(F("Gebruik SAVE om ze te bewaren."));
+
+    return;
+  }
+
+
+  // ----------------------------------------------------------
+  // CALIBRATIE
+  // ----------------------------------------------------------
+
+  if (strcmp(command, "CAL") == 0)
+  {
+    calibrateSensors();
+    return;
+  }
+
+
+  // ----------------------------------------------------------
+  // NUMERIEKE PARAMETER
+  // ----------------------------------------------------------
+
+  char *equalSign = strchr(command, '=');
+
+  if (equalSign == NULL)
+  {
+    port.println(F("ONBEKEND COMMANDO"));
+    return;
+  }
+
+  *equalSign = '\0';
+
+  const char *name = command;
+  const char *valueText = equalSign + 1;
+
+  float value;
+
+  if (!parseNumber(valueText, value))
+  {
+    port.println(F("ONGELDIGE WAARDE"));
+    return;
+  }
+
+
+  // ----------------------------------------------------------
+  // KP
+  // ----------------------------------------------------------
+
+  if (strcmp(name, "KP") == 0)
+  {
+    if (value < 0 || value > 1)
+    {
+      port.println(F("KP BUITEN BEREIK 0..1"));
+      return;
+    }
+
+    settings.kp = value;
+  }
+
+
+  // ----------------------------------------------------------
+  // KI
+  // ----------------------------------------------------------
+
+  else if (strcmp(name, "KI") == 0)
+  {
+    if (value < 0 || value > 1)
+    {
+      port.println(F("KI BUITEN BEREIK 0..1"));
+      return;
+    }
+
+    settings.ki = value;
+    resetPID();
+  }
+
+
+  // ----------------------------------------------------------
+  // KD
+  // ----------------------------------------------------------
+
+  else if (strcmp(name, "KD") == 0)
+  {
+    if (value < 0 || value > 1)
+    {
+      port.println(F("KD BUITEN BEREIK 0..1"));
+      return;
+    }
+
+    settings.kd = value;
+    resetPID();
+  }
+
+
+  // ----------------------------------------------------------
+  // SNELHEID
+  // ----------------------------------------------------------
+
+  else if (strcmp(name, "SPEED") == 0)
+  {
+    if (value < 0 || value > 255 ||
+        value != (int)value)
+    {
+      port.println(F("SPEED MOET 0..255 ZIJN"));
+      return;
+    }
+
+    settings.baseSpeed = (int)value;
+  }
+
+
+  // ----------------------------------------------------------
+  // MAXIMALE SNELHEID
+  // ----------------------------------------------------------
+
+  else if (strcmp(name, "MAX") == 0)
+  {
+    if (value < 1 || value > 255 ||
+        value != (int)value)
+    {
+      port.println(F("MAX MOET 1..255 ZIJN"));
+      return;
+    }
+
+    settings.maxSpeed = (int)value;
+  }
+
+
+  // ----------------------------------------------------------
+  // ZWARTDETECTIEGRENS
+  // ----------------------------------------------------------
+
+  else if (strcmp(name, "TH") == 0)
+  {
+    if (value < 50 || value > 950 ||
+        value != (int)value)
+    {
+      port.println(F("TH MOET 50..950 ZIJN"));
+      return;
+    }
+
+    settings.blackThreshold = (int)value;
+  }
+
+
+  // ----------------------------------------------------------
+  // CYCLUSTIJD
+  // ----------------------------------------------------------
+
+  else if (strcmp(name, "CYCLE") == 0)
+  {
+    if (value < 3 || value > 30 ||
+        value != (int)value)
+    {
+      port.println(F("CYCLE MOET 3..30 MS ZIJN"));
+      return;
+    }
+
+    settings.cycleMs = (int)value;
+    resetPID();
+    lastCycleUs = micros();
+  }
+
+
+  // ----------------------------------------------------------
+  // DEBUG
+  // ----------------------------------------------------------
+
+  else if (strcmp(name, "DEBUG") == 0)
+  {
+    if (value != 0 && value != 1)
+    {
+      port.println(F("DEBUG = 0 OF 1"));
+      return;
+    }
+
+    settings.debug = (byte)value;
+  }
+
+
+  // ----------------------------------------------------------
+  // STUURRICHTING
+  // ----------------------------------------------------------
+
+  else if (strcmp(name, "REV") == 0)
+  {
+    if (value != 0 && value != 1)
+    {
+      port.println(F("REV = 0 OF 1"));
+      return;
+    }
+
+    settings.reverseSteering = (byte)value;
+  }
+
+
+  // ----------------------------------------------------------
+  // VERSIE 2: ZOEKEN NA LIJNVERLIES EN ACHTERUIT
+  // ----------------------------------------------------------
+
+  else if (strcmp(name, "LOST") == 0)
+  {
+    if (value < 0 || value > 2000 ||
+        value != (int)value)
+    {
+      port.println(F("LOST MOET 0..2000 MS ZIJN"));
+      return;
+    }
+
+    settings.lostMs = (uint16_t)value;
+  }
+
+  else if (strcmp(name, "SEARCH") == 0)
+  {
+    if (value < 0 || value > 255 ||
+        value != (int)value)
+    {
+      port.println(F("SEARCH MOET 0..255 ZIJN"));
+      return;
+    }
+
+    settings.searchSpeed = (int)value;
+  }
+
+  else if (strcmp(name, "BACK") == 0)
+  {
+    if (value < 0 || value > 255 ||
+        value != (int)value)
+    {
+      port.println(F("BACK MOET 0..255 ZIJN"));
+      return;
+    }
+
+    settings.backMax = (int)value;
+  }
+
+  else
+  {
+    port.println(F("ONBEKENDE PARAMETER"));
+    return;
+  }
+
+
+  // Bevestiging
+  port.println(F("INSTELLING AANGEPAST"));
+  showSettings(port);
+}
+
+
+// ============================================================
+// COMMANDO'S INLEZEN
+//
+// Werkt voor zowel USB als Bluetooth.
+//
+// '1' en '0' worden onmiddellijk verwerkt.
+// Andere commando's worden verwerkt na Enter.
+// ============================================================
+
+void readCommands(
+  Stream &port,
+  char *buffer,
+  byte &length
+)
+{
+  while (port.available())
+  {
+    char c = port.read();
+
+    // Start/stop met één toets
+    if (length == 0 && (c == '1' || c == '0'))
+    {
+      char singleCommand[2] = {c, '\0'};
+
+      processCommand(singleCommand, port);
+      continue;
+    }
+
+    // Enter / nieuwe regel
+    if (c == '\r' || c == '\n')
+    {
+      if (length > 0)
+      {
+        buffer[length] = '\0';
+
+        processCommand(buffer, port);
+
+        length = 0;
+      }
+
+      continue;
+    }
+
+    // Gewone tekst
+    if (length < 39)
+    {
+      buffer[length++] = c;
+    }
+    else
+    {
+      length = 0;
+
+      port.println(F("COMMANDO TE LANG"));
+    }
+  }
+}
+
+
+// ============================================================
+// FYSIEKE KNOP MET DEBOUNCE
+// ============================================================
+
+void checkButton()
+{
+  bool reading = digitalRead(BUTTON_PIN);
+
+  if (reading != lastButtonReading)
+  {
+    lastButtonChangeMs = millis();
+  }
+
+  if ((millis() - lastButtonChangeMs) >
+      BUTTON_DEBOUNCE_MS)
+  {
+    if (reading != stableButtonState)
+    {
+      stableButtonState = reading;
+
+      if (stableButtonState == HIGH)
+      {
+        if (running)
+        {
+          stopRobot();
+        }
+        else
+        {
+          startRobot();
+        }
+      }
+    }
+  }
+
+  lastButtonReading = reading;
+}
+
+
+// ============================================================
+// REGELCYCLUS
+// ============================================================
+
+void controlCycle()
+{
+  // Sensoren ALTIJD lezen:
+  // ook als de robot stilstaat.
+  readSensors();
+
+  // De LED wordt in readSensors() al aangepast.
+
+
+  // ----------------------------------------------------------
+  // ROBOT STAAT STIL
+  // ----------------------------------------------------------
+
+  if (!running)
+  {
+    stopMotors();
+    return;
+  }
+
+
+  // ----------------------------------------------------------
+  // LIJN VERLOREN
+  // ----------------------------------------------------------
+
+  if (!lineDetected)
+  {
+    // Versie 2: eerst LOST ms verder draaien naar de kant
+    // waar de lijn het laatst was. Alleen als die kant
+    // bekend is en LOST > 0; anders oud gedrag.
+    if (settings.lostMs > 0 && lastSide != 0)
+    {
+      if (!searching)
+      {
+        searching = true;
+        lostSinceMs = millis();
+      }
+
+      if (millis() - lostSinceMs < settings.lostMs)
+      {
+        int outer = settings.searchSpeed;
+        int inner = -min(settings.backMax, settings.searchSpeed);
+
+        // Zelfde tekenafspraak als de PID:
+        // fout > 0 -> linkerwiel sneller.
+        if (lastSide > 0)
+          setMotors(outer, inner);
+        else
+          setMotors(inner, outer);
+
+        return;
+      }
+    }
+
+    stopRobot();
+
+    Serial.println(F("LIJN VERLOREN"));
+    bluetooth.println(F("LIJN VERLOREN"));
+
+    return;
+  }
+
+  searching = false;
+
+
+  // ----------------------------------------------------------
+  // LIJNPOSITIE
+  // ----------------------------------------------------------
+
+  currentPosition = calculateLinePosition();
+
+
+  // ----------------------------------------------------------
+  // FOUT
+  // ----------------------------------------------------------
+
+  float error =
+    (float)(currentPosition - LINE_CENTER);
+
+  if (settings.reverseSteering)
+  {
+    error = -error;
+  }
+
+  // Kant onthouden voor het zoeken na lijnverlies.
+  // Alleen als de lijn duidelijk aan de zijkant zit (buitenste
+  // 2 sensoren aan elke kant). Verdwijnt de lijn vanuit het
+  // midden, dan is de kant onbekend en stopt de robot zoals vroeger.
+  if (error > 1500.0f) lastSide = 1;
+  else if (error < -1500.0f) lastSide = -1;
+  else lastSide = 0;
+
+
+  // ----------------------------------------------------------
+  // PID MET TIJD IN SECONDEN
+  // ----------------------------------------------------------
+
+  float dt = settings.cycleMs / 1000.0f;
+
+  integral += error * dt;
+
+  // Anti-windup
+  integral = constrain(
+    integral,
+    -2000.0f,
+    2000.0f
+  );
+
+  float derivative =
+    (error - previousError) / dt;
+
+  float correction =
+      settings.kp * error
+    + settings.ki * integral
+    + settings.kd * derivative;
+
+  previousError = error;
+
+
+  // ----------------------------------------------------------
+  // MOTORUITGANGEN
+  //
+  // Klassieke PID:
+  // links  = basis + correctie
+  // rechts = basis - correctie
+  // ----------------------------------------------------------
+
+  int leftSpeed =
+    settings.baseSpeed + (int)correction;
+
+  int rightSpeed =
+    settings.baseSpeed - (int)correction;
+
+
+  // Versie 2: het binnenwiel mag tot -BACK achteruit
+  // (BACK = 0: geen achteruitrijden, zoals de evaluatiecode).
+  int backLimit = min(settings.backMax, settings.maxSpeed);
+
+  leftSpeed = constrain(
+    leftSpeed,
+    -backLimit,
+    settings.maxSpeed
+  );
+
+  rightSpeed = constrain(
+    rightSpeed,
+    -backLimit,
+    settings.maxSpeed
+  );
+
+  setMotors(leftSpeed, rightSpeed);
+
+
+  // ----------------------------------------------------------
+  // DEBUG VIA USB
+  //
+  // Geen continue Bluetooth-debug om SoftwareSerial
+  // niet te overbelasten.
+  // ----------------------------------------------------------
+
+  if (settings.debug &&
+      millis() - lastDebugMs >= DEBUG_INTERVAL_MS)
+  {
+    lastDebugMs = millis();
+
+    Serial.print(F("POS="));
+    Serial.print(currentPosition);
+
+    Serial.print(F(" ERR="));
+    Serial.print(error);
+
+    Serial.print(F(" COR="));
+    Serial.print(correction);
+
+    Serial.print(F(" L="));
+    Serial.print(leftSpeed);
+
+    Serial.print(F(" R="));
+    Serial.println(rightSpeed);
+  }
+}
+
+
+// ============================================================
+// SETUP
+// ============================================================
+
+void setup()
+{
+  Serial.begin(115200);
+  bluetooth.begin(9600);
+
+  // Motoren
+  pinMode(M1_IN4, OUTPUT);
+  pinMode(M1_IN3, OUTPUT);
+
+  pinMode(M2_IN2, OUTPUT);
+  pinMode(M2_IN1, OUTPUT);
+
+  // Start/stopknop
+  pinMode(BUTTON_PIN, INPUT);
+
+  // Witte LED
+  pinMode(LED_PIN, OUTPUT);
+  digitalWrite(LED_PIN, LOW);
+
+  // QTR infrarood-LEDs
+  pinMode(QTR_LEDON, OUTPUT);
+  digitalWrite(QTR_LEDON, HIGH);
+
+  // Motoren veilig uit
+  stopMotors();
+
+  // Standaardwaarden
+  setDefaultSettings();
+
+  // Opgeslagen waarden laden indien geldig
+  bool eepromOK = loadSettings();
+
+  Serial.println();
+  Serial.println(F("=============================="));
+  Serial.println(F("LINEFOLLOWER - BLUETOOTH PID V2"));
+  Serial.println(F("=============================="));
+
+  if (eepromOK)
+  {
+    Serial.println(F("EEPROM INSTELLINGEN GELADEN"));
+  }
+  else
+  {
+    Serial.println(F("STANDAARDINSTELLINGEN ACTIEF"));
+  }
+
+  showSettings(Serial);
+
+  Serial.println(F("Kalibratie start over 2 seconden."));
+
+  delay(2000);
+
+  // Sensoren kalibreren
+  calibrateSensors();
+
+  Serial.println();
+  Serial.println(F("ROBOT KLAAR"));
+  Serial.println(F("Druk op knop of stuur START / 1"));
+  Serial.println(F("Gebruik SHOW voor instellingen"));
+
+  bluetooth.println();
+  bluetooth.println(F("LINEFOLLOWER V2 KLAAR"));
+  bluetooth.println(F("SHOW = instellingen"));
+  bluetooth.println(F("KP? = Kp opvragen"));
+  bluetooth.println(F("1 = START"));
+  bluetooth.println(F("0 = STOP"));
+
+  lastCycleUs = micros();
+}
+
+
+// ============================================================
+// LOOP
+// ============================================================
+
+void loop()
+{
+  // Fysieke start/stop
+  checkButton();
+
+  // USB-commando's
+  readCommands(
+    Serial,
+    usbBuffer,
+    usbLength
+  );
+
+  // Bluetooth-commando's
+  readCommands(
+    bluetooth,
+    btBuffer,
+    btLength
+  );
+
+
+  // ----------------------------------------------------------
+  // VASTE CYCLUSTIJD
+  // ----------------------------------------------------------
+
+  unsigned long now = micros();
+
+  unsigned long interval =
+    (unsigned long)settings.cycleMs * 1000UL;
+
+  if ((unsigned long)(now - lastCycleUs) >= interval)
+  {
+    lastCycleUs += interval;
+
+    // Als de software te ver achterloopt,
+    // geen meerdere oude cycli inhalen.
+    if ((unsigned long)(now - lastCycleUs) >= interval)
+    {
+      lastCycleUs = now;
+    }
+
+    controlCycle();
+  }
+}

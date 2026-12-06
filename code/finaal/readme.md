@@ -36,6 +36,8 @@ elke cycleTime µs (niet-blokkerend, micros()):
 ### Vergelijking met de evaluatieversie
 De code waarmee 3 toeren gereden werden, staat in [versie evaluatie](versie%20evaluatie/readme.md), samen met een analyse van waarom de robot traag was en de lijn verloor, en wat de nieuwe firmware anders doet. De motorrichtingen, de basissnelheid en Kp uit die versie zijn overgenomen als standaardwaarden.
 
+[evaluatiecode v2](evaluatiecode%20v2/readme.md) is dezelfde evaluatiecode met twee toevoegingen voor de scherpe 180°-bocht: verder draaien na lijnverlies (`LOST`, `SEARCH`) en het binnenwiel laten achteruitdraaien (`BACK`).
+
 ## Lijnverlies, onderbrekingen en kruispunten
 | situatie | detectie | reactie |
 |---|---|---|
