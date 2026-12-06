@@ -38,8 +38,10 @@
 // - DIFF:   verdeling van de correctie over buiten-/binnenwiel,
 //           zoals in de HOGENT-template (0.5 = oud gedrag).
 // - DRV:    handmatig rijden (zie de instellingen-app).
-// - EEPROM-versie 3; opgeslagen instellingen van de evaluatiecode
-//   (versie 1) worden overgenomen (SPEED, KP, ... blijven behouden).
+// - FAST:   extra PWM op rechte stukken (lijn in het midden),
+//           geleidelijk opgebouwd, meteen weg in een bocht.
+// - EEPROM-versie 4; opgeslagen instellingen van versie 3 en van
+//   de evaluatiecode (versie 1) worden overgenomen.
 // ============================================================
 
 
@@ -77,7 +79,7 @@ SoftwareSerial bluetooth(7, 8);  // RX, TX
 // ============================================================
 
 const uint32_t EEPROM_MAGIC = 0x4C463031UL;
-const uint16_t SETTINGS_VERSION = 3;
+const uint16_t SETTINGS_VERSION = 4;
 
 struct Settings
 {
@@ -106,8 +108,38 @@ struct Settings
   uint8_t wideCount;     // vanaf zoveel zwarte sensoren: lijn ligt langs de balk, 0 = uit
   float diff;            // deel van de correctie voor het buitenwiel (0.5 = oud gedrag)
 
+  // Nieuw in versie 4
+  int16_t fastBoost;     // extra PWM op rechte stukken (lijn in het midden), 0 = uit
+
   uint16_t checksum;
 };
+
+// Opbouw van versie 3, om afgestelde v3-instellingen over te nemen.
+struct SettingsV3
+{
+  uint32_t magic;
+  uint16_t version;
+  int16_t baseSpeed;
+  int16_t maxSpeed;
+  float kp;
+  float ki;
+  float kd;
+  int16_t blackThreshold;
+  uint16_t cycleMs;
+  uint8_t debug;
+  uint8_t reverseSteering;
+  uint16_t lostMs;
+  int16_t searchSpeed;
+  int16_t backMax;
+  uint8_t wideCount;
+  float diff;
+  uint16_t checksum;
+};
+
+// Controle bij het compileren: de velden van versie 3 liggen op
+// dezelfde plaats als in versie 4 (FAST staat net na DIFF).
+static_assert(offsetof(Settings, fastBoost) == offsetof(SettingsV3, checksum),
+              "SettingsV3 past niet op Settings");
 
 // Opbouw van versie 1 (evaluatiecode), alleen om oude
 // EEPROM-instellingen over te nemen.
@@ -155,6 +187,7 @@ const unsigned long CALIBRATION_MS = 5000;
 bool running = false;
 bool lineDetected = false;
 int blackCount = 0;          // aantal sensoren dat zwart ziet (versie 3)
+float boostLevel = 0.0f;      // huidige extra snelheid op rechte stukken (versie 4)
 
 int sensorRaw[8];
 int sensorNormalized[8];
@@ -242,6 +275,9 @@ void setDefaultSettings()
   // Nieuw in versie 3
   settings.wideCount = 4;   // voorstel, af te stellen (0 = uit)
   settings.diff = 0.5f;     // 0.5 = zelfde gedrag als de evaluatiecode
+
+  // Nieuw in versie 4
+  settings.fastBoost = 0;   // uit; zelfde gedrag als versie 3
 }
 
 
@@ -330,6 +366,9 @@ bool validSettings(const Settings &data)
   if (isnan(data.diff) || data.diff < 0 || data.diff > 1)
     return false;
 
+  if (data.fastBoost < 0 || data.fastBoost > 150)
+    return false;
+
   return true;
 }
 
@@ -363,6 +402,38 @@ bool loadSettings()
   {
     settings = loaded;
     return true;
+  }
+
+  // Instellingen van versie 3 overnemen: zelfde velden, FAST nieuw.
+  SettingsV3 v3;
+
+  EEPROM.get(0, v3);
+
+  if (v3.magic == EEPROM_MAGIC && v3.version == 3)
+  {
+    const byte *b3 = (const byte *)&v3;
+    uint16_t s3 = 0xA55A;
+
+    for (size_t i = 0; i < offsetof(SettingsV3, checksum); i++)
+    {
+      s3 = (uint16_t)((s3 << 5) | (s3 >> 11));
+      s3 ^= b3[i];
+    }
+
+    if (s3 == v3.checksum)
+    {
+      Settings migrated = settings;   // FAST: standaardwaarde
+
+      memcpy(&migrated, &v3, offsetof(SettingsV3, checksum));
+      migrated.version = SETTINGS_VERSION;
+      migrated.checksum = calculateChecksum(migrated);
+
+      if (validSettings(migrated))
+      {
+        settings = migrated;
+        return true;
+      }
+    }
   }
 
   // Oude instellingen van de evaluatiecode (versie 1) overnemen.
@@ -536,6 +607,7 @@ void resetPID()
   lastSide = 0;
   searching = false;
   manualActive = false;
+  boostLevel = 0.0f;
 }
 
 
@@ -811,6 +883,9 @@ void showSettings(Stream &port)
 
   port.print(F("DIFF="));
   port.println(settings.diff, 2);
+
+  port.print(F("FAST="));
+  port.println(settings.fastBoost);
 
   port.print(F("RUNNING="));
   port.println(running ? 1 : 0);
@@ -1288,6 +1363,18 @@ void processCommand(char *command, Stream &port)
     settings.diff = value;
   }
 
+  else if (strcmp(name, "FAST") == 0)
+  {
+    if (value < 0 || value > 150 ||
+        value != (int)value)
+    {
+      port.println(F("FAST MOET 0..150 ZIJN"));
+      return;
+    }
+
+    settings.fastBoost = (int)value;
+  }
+
   else
   {
     port.println(F("ONBEKENDE PARAMETER"));
@@ -1567,6 +1654,29 @@ void controlCycle()
   // Het verschil tussen beide wielen blijft 2 x correctie, zoals
   // vroeger. DIFF 0.5: links = basis + c, rechts = basis - c (oud).
   // DIFF 0.2: buitenwiel + 0.4 c, binnenwiel - 1.6 c (remt in bochten).
+  // Versie 4: FAST. Ligt de lijn in het midden (fout < 1000, dus
+  // minder dan 1 sensor naast het midden), dan krijgt de basis-
+  // snelheid extra PWM: volledig bij fout 0, niets bij fout 1000.
+  // Opbouwen gaat geleidelijk (ongeveer 300 ms), zodat de robot
+  // alleen op een echt recht stuk versnelt. Afbouwen gebeurt
+  // meteen, zodra de lijn uit het midden gaat (begin van een bocht).
+  float boostTarget = 0.0f;
+
+  if (settings.fastBoost > 0)
+  {
+    float a = fabs(error);
+
+    if (a < 1000.0f)
+      boostTarget = settings.fastBoost * (1.0f - a / 1000.0f);
+  }
+
+  if (boostTarget < boostLevel)
+    boostLevel = boostTarget;
+  else
+    boostLevel += (boostTarget - boostLevel) * (settings.cycleMs / 300.0f);
+
+  int base = settings.baseSpeed + (int)boostLevel;
+
   float outerPart = 2.0f * settings.diff * correction;
   float innerPart = 2.0f * (1.0f - settings.diff) * correction;
 
@@ -1575,13 +1685,13 @@ void controlCycle()
 
   if (correction >= 0)
   {
-    leftSpeed = settings.baseSpeed + (int)outerPart;
-    rightSpeed = settings.baseSpeed - (int)innerPart;
+    leftSpeed = base + (int)outerPart;
+    rightSpeed = base - (int)innerPart;
   }
   else
   {
-    leftSpeed = settings.baseSpeed + (int)innerPart;
-    rightSpeed = settings.baseSpeed - (int)outerPart;
+    leftSpeed = base + (int)innerPart;
+    rightSpeed = base - (int)outerPart;
   }
 
 
