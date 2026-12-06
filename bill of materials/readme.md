@@ -24,13 +24,15 @@ Alleen de onderdelen die effectief in één robot gebruikt worden. Reserveonderd
 | 18 | weerstand 2 kΩ | HC-06-spanningsdeler | recup (eigen voorraad) | / | 1 | / |
 | 19 | tuimelschakelaar | Goobay SPDT, On-On, max. 125 V / 3 A, 8 × 5 × 7 mm, productcode 1281200 ([info](../datasheets/schakelaar-en-drukknop.md)) | recup (eigen voorraad) | / | 1 | / |
 | 20 | PLA-chassis | zelf ontworpen en 3D-geprint PLA-chassis | recup (school) | / | 1 | / |
-| | **TOTAAL** | **materiaalkost van één linefollower, exclusief verzending** | | | **27 onderdelen** | **€42,01** |
+| 21 | 18650-lader | HENGBIRD 4-vaks Li-ion-lader met lcd, 3,7 V (laadt tot 4,2 V per cel), 230 V; laadt de 2 cellen afzonderlijk (cellen uit de houder nemen) | nieuw | €15,58 ² | 1 | €15,58 |
+| | **TOTAAL** | **materiaalkost van één linefollower inclusief lader, exclusief verzending** | | | **28 onderdelen** | **€57,59** |
 
-¹ De stukprijs is afgerond tot €0,32. Het subtotaal €0,97 komt uit de onafgeronde stukprijs (ongeveer €0,323), vandaar 1 cent verschil met 3 × €0,32. De som van de subtotalen is €42,01.
+¹ De stukprijs is afgerond tot €0,32. Het subtotaal €0,97 komt uit de onafgeronde stukprijs (ongeveer €0,323), vandaar 1 cent verschil met 3 × €0,32. De som van de subtotalen is €57,59 (€42,01 voor de robot zelf + €15,58 voor de lader).
+
+² Gekocht op 28-09-2026. De prijs is die van de productpagina op 06-12-2026; de exacte aankoopprijs staat op de bestelling.
 
 
 ### Nog aan te vullen
-- **Lader** voor de 18650-cellen (feedback van de evaluatie). Vul het type en de prijs in van de lader die je effectief gebruikt, of vermeld dat het een recup/schoollader is.
 - Kleine onderdelen die op de robot zitten, zoals headers, draad en schroeven, als ze gebruikt worden.
 
 ### Bescherming van de 6 V-motoren
