@@ -385,11 +385,19 @@ async function connect() {
   enableControls(true);
   log("Verbonden. Instellingen worden opgehaald...", "sys");
   readLoop().then(() => { if (port) disconnect(); });
+  driveWarned = false;
   send("show");
+  // Geen herkenbaar antwoord (bv. robot nog aan het kalibreren na het
+  // aanzetten): na 3 s nog één keer proberen.
   setTimeout(() => {
-    if (!mode && $("mode").value === "auto")
-      log("Geen antwoord herkend. Controleer de snelheid (9600 via Bluetooth, 115200 via USB) en of de robot aan staat.", "sys");
-  }, 2500);
+    if (mode || $("mode").value !== "auto" || !writer) return;
+    log("Nog geen instellingen ontvangen, opnieuw proberen...", "sys");
+    send("show");
+    setTimeout(() => {
+      if (!mode && $("mode").value === "auto" && writer)
+        log("Geen antwoord herkend. Controleer: robot aan en klaar met kalibreren (5 s na het aanzetten), snelheid 9600 via Bluetooth / 115200 via USB. Klik daarna op 'Instellingen ophalen'.", "sys");
+    }, 3000);
+  }, 3000);
 }
 
 async function disconnect() {
@@ -456,7 +464,7 @@ $("cmd").addEventListener("keydown", e => {
   else if (e.key === "ArrowDown") { histPos = Math.min(history.length, histPos + 1); $("cmd").value = history[histPos] || ""; e.preventDefault(); }
 });
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && writer) { queue.length = 0; releaseAll(); writeRaw("DRV 0 0"); $("btnStop").onclick(); }
+  if (e.key === "Escape" && writer) { queue.length = 0; releaseAll(); if (isV2()) writeRaw("DRV 0 0"); $("btnStop").onclick(); }
 });
 
 // ---------------------------------------------------------------- handmatig rijden
@@ -465,11 +473,14 @@ document.addEventListener("keydown", e => {
 const held = { up: false, down: false, left: false, right: false };
 let driveTimer = null, driveWarned = false;
 
+// v2 herken je aan de parameter LOST in het antwoord op SHOW
+function isV2() { return activeMode() === "eval" && robotVals.lost !== undefined; }
+
 function canDrive() {
   if (!writer) return false;
-  if (activeMode() === "eval" && robotVals.lost !== undefined) return true;
+  if (isV2()) return true;
   if (!driveWarned) {
-    log("Handmatig rijden werkt alleen met evaluatiecode v2 (code/finaal/evaluatiecode v2). Klik eerst op 'Instellingen ophalen'.", "err");
+    log("Handmatig rijden werkt alleen met evaluatiecode v2 (code/finaal/evaluatiecode v2). Upload die eerst en klik daarna op 'Instellingen ophalen'.", "err");
     driveWarned = true;
   }
   return false;
@@ -501,8 +512,13 @@ function driveTick() {
 function driveUpdate() {
   for (const b of document.querySelectorAll("#pad button[data-dir]")) b.classList.toggle("on", held[b.dataset.dir]);
   const any = held.up || held.down || held.left || held.right;
-  if (any && !canDrive()) { for (const k in held) held[k] = false; driveUpdate(); return; }
+  if (any && !canDrive()) {                      // niets versturen
+    for (const k in held) held[k] = false;
+    for (const b of document.querySelectorAll("#pad button[data-dir]")) b.classList.remove("on");
+    return;
+  }
   if (!writer) return;
+  if (!any && !driveTimer) return;               // reed niet: geen stopcommando nodig
   driveTick();                                   // meteen reageren
   if (any && !driveTimer) driveTimer = setInterval(driveTick, 120);
 }
@@ -520,7 +536,7 @@ for (const b of document.querySelectorAll("#pad button[data-dir]")) {
   b.addEventListener("pointercancel", up);
   b.addEventListener("lostpointercapture", up);
 }
-$("btnHalt").onclick = () => { releaseAll(); writeRaw("DRV 0 0"); };
+$("btnHalt").onclick = () => { releaseAll(); if (isV2()) writeRaw("DRV 0 0"); };
 $("spd").oninput = () => { $("spdVal").textContent = $("spd").value; };
 
 const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
