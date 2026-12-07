@@ -52,4 +52,4 @@ speed: **0,75 m/s** gemiddeld (3 toeren van 4144 mm in 16,58 s, stopwatch, testb
 | modulaire versie (alternatief) | [linefollower](code/finaal/linefollower/readme.md): gecompileerd, niet op de robot getest |
 | elektronisch schema | [aansluitschema](technische%20tekeningen/elektronisch/readme.md) in EDA-stijl (SVG/PNG) met netlijst |
 | mechanische tekeningen | [onderplaat](technische%20tekeningen/mechanisch/readme.md) als STL/DWG/DWF en PDF, met volledige maattekening (78 × 164,5 mm) |
-| plan A (PCB) | nog niet gestart |
+| plan A (PCB) | [schema en print](technische%20tekeningen/elektronisch/plan%20A/readme.md) ontworpen in KiCad, met [BOM en packages](bill%20of%20materials/plan%20A.md); ERC en DRC zonder fouten. Nog niet gemaakt of getest |

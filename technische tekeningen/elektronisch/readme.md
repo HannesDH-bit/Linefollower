@@ -1,5 +1,7 @@
 # Elektronisch schema - plan B
 
+De eigen print met KiCad-schema staat bij [plan A](plan%20A/readme.md).
+
 ![aansluitschema](aansluitschema_planB.svg)
 
 [aansluitschema_planB.svg](aansluitschema_planB.svg) (vector) · [aansluitschema_planB.png](aansluitschema_planB.png)
