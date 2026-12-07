@@ -226,6 +226,7 @@ const PARAMS = {
     { n: "BRAKE",  min: 0, max: 1,    step: 1,  int: true, d: "v2: 1 = beide motoren vooruit gelijk aangestuurd, 0 = zoals vroeger" },
     { n: "CROSS",  min: 4, max: 8,    step: 1,  int: true, d: "v2: zoveel sensoren zwart = kruispunt (lager = sneller herkend)" },
     { n: "MID",    min: 0, max: 500,  step: 10, int: true, d: "v2: lijn lag hoogstens zo lang [ms] voor het kruispunt in het midden, 0 = niet controleren" },
+    { n: "HOLD",   min: 0, max: 200,  step: 10, int: true, d: "v2: zo lang [ms] koers aanhouden bij plots veel zwart (kruispunt), 0 = uit" },
   ],
 };
 const MODE_NAME = { finaal: "modulaire versie", eval: "evaluatiecode" };

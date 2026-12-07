@@ -68,8 +68,9 @@ Deze commando's horen bij de definitieve code, [evaluatiecode v2](../code/finaal
 | `BACK` | 0–255 | 60 | hoogste PWM achteruit van het binnenwiel |
 | `FAST` | 0–150 | 0 | extra PWM op rechte stukken |
 | `BRAKE` | 0/1 | 0 | 1 = beide motoren vooruit op dezelfde manier aangestuurd |
-| `CROSS` | 4–8 | 6 | zoveel sensoren zwart (kort na elkaar) = kruispunt, voor de rondetijden |
-| `MID` | 0–500 ms | 60 | de lijn lag hoogstens zo lang voor het kruispunt in het midden; 0 = niet controleren |
+| `CROSS` | 4–8 | 5 | zoveel sensoren zwart (kort na elkaar) = kruispunt, voor de rondetijden |
+| `MID` | 0–500 ms | 0 | de lijn lag hoogstens zo lang voor het kruispunt in het midden; 0 = niet controleren |
+| `HOLD` | 0–200 ms | 0 | zo lang koers aanhouden bij plots veel zwart, zodat de robot op het kruispunt rechtdoor rijdt; 0 = uit |
 | `REV` | 0/1 | 0 | stuurrichting omkeren |
 | `DEBUG` | 0/1 | 0 | meetwaarden tonen via USB |
 
@@ -94,8 +95,9 @@ Zelf afregelen:
 1. Begin met een lage `SPEED` (bv. 60) en `FAST=0`.
 2. Slingert de robot op rechte stukken: `KP` lager of `KD` hoger. Reageert hij te traag: `KP` hoger.
 3. Rijdt hij rechtdoor uit de krappe bocht: `WIDE` lager. Draait hij te traag rond: `SEARCH` hoger. Stopt hij voor hij de lijn terugvindt: `LOST` hoger.
-4. Verhoog `SPEED` in stappen van 10, en daarna `FAST`. Vliegt hij uit een bocht, zet dan eerst `FAST` lager.
-5. `SAVE`
+4. Neemt hij op het kruispunt de verkeerde afslag: `HOLD` hoger (begin met 40). Reageert hij daardoor te laat in de krappe bocht: `HOLD` lager.
+5. Verhoog `SPEED` in stappen van 10, en daarna `FAST`. Vliegt hij uit een bocht, zet dan eerst `FAST` lager.
+6. `SAVE`
 
 ### rondetijden
 1. Zet de robot op parcours 1 of 2 en kies dat parcours in de app. Kies ook of de robot het kruispunt **1 of 2 keer per ronde** ziet. Hij rijdt er 2 keer per ronde over, maar op de robot bleek dat hij soms maar één van de twee richtingen herkent.

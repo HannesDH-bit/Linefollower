@@ -46,7 +46,11 @@
 // - Rondetijden: het kruispunt van het parcours dient als
 //   tijdmeetpunt (2 passages per ronde), zie RONDETIJDEN.
 //   CROSS en MID stellen de herkenning van het kruispunt in.
-// - EEPROM-versie 6; opgeslagen instellingen van versie 3, 4 en 5 en
+// - HOLD:   ziet de robot plots veel zwart, dan houdt hij eerst HOLD ms
+//           zijn koers aan. Een kruispunt is dan al voorbij; pas als
+//           het zwart blijft (krappe bocht), draait hij ter plaatse.
+//           HOLD=0 = oud gedrag (meteen draaien).
+// - EEPROM-versie 7; opgeslagen instellingen van versie 3 tot 6 en
 //   van de evaluatiecode (versie 1) worden overgenomen.
 // ============================================================
 
@@ -85,7 +89,7 @@ SoftwareSerial bluetooth(7, 8);  // RX, TX
 // ============================================================
 
 const uint32_t EEPROM_MAGIC = 0x4C463031UL;
-const uint16_t SETTINGS_VERSION = 6;
+const uint16_t SETTINGS_VERSION = 7;
 
 struct Settings
 {
@@ -124,18 +128,24 @@ struct Settings
   uint8_t crossMin;      // zoveel sensoren (kort na elkaar) zwart = kruispunt
   uint16_t midMs;        // lijn lag hoogstens zo lang geleden in het midden, 0 = niet controleren
 
+  // Nieuw in versie 7
+  uint8_t holdMs;        // koers aanhouden bij plots veel zwart (kruispunt) [ms], 0 = uit
+
   uint16_t checksum;
 };
 
-// Versie 3, 4 en 5 hebben dezelfde velden op dezelfde plaats, maar
+// Versie 3 tot 6 hebben dezelfde velden op dezelfde plaats, maar
 // stoppen vroeger. Hun checksum staat waar nu het eerste nieuwe
-// veld begint: FAST (versie 3), BRAKE (versie 4), CROSS (versie 5).
+// veld begint: FAST (versie 3), BRAKE (versie 4), CROSS (versie 5),
+// HOLD (versie 6).
 const size_t SIZE_V3 = offsetof(Settings, fastBoost);
 const size_t SIZE_V4 = offsetof(Settings, brake);
 const size_t SIZE_V5 = offsetof(Settings, crossMin);
+const size_t SIZE_V6 = offsetof(Settings, holdMs);
 
 // Controle bij het compileren: deze plaatsen mogen niet verschuiven.
-static_assert(SIZE_V3 == 39 && SIZE_V4 == 41 && SIZE_V5 == 42,
+static_assert(SIZE_V3 == 39 && SIZE_V4 == 41 &&
+              SIZE_V5 == 42 && SIZE_V6 == 45,
               "Opbouw van Settings is veranderd");
 
 // Opbouw van versie 1 (evaluatiecode), alleen om oude
@@ -200,6 +210,10 @@ float integral = 0.0f;
 // Kant waar de lijn het laatst gezien werd (zelfde teken als de fout):
 // +1 / -1, 0 = nog onbekend
 int8_t lastSide = 0;
+
+// Koers aanhouden bij plots veel zwart (HOLD)
+bool manyBlack = false;
+unsigned long manyBlackSinceMs = 0;
 
 // Zoeken na lijnverlies
 bool searching = false;
@@ -305,8 +319,11 @@ void setDefaultSettings()
   settings.brake = 0;       // uit; zelfde gedrag als versie 4
 
   // Nieuw in versie 6
-  settings.crossMin = 6;
-  settings.midMs = 60;
+  settings.crossMin = 5;    // getest op de robot
+  settings.midMs = 0;       // getest op de robot (60 was te streng)
+
+  // Nieuw in versie 7
+  settings.holdMs = 0;      // uit; zelfde gedrag als versie 6
 }
 
 
@@ -405,6 +422,9 @@ bool validSettings(const Settings &data)
   if (data.midMs > 500)
     return false;
 
+  if (data.holdMs > 200)
+    return false;
+
   return true;
 }
 
@@ -425,7 +445,7 @@ void saveSettings()
 
 
 // ============================================================
-// INSTELLINGEN VAN VERSIE 3, 4 OF 5 OVERNEMEN
+// INSTELLINGEN VAN VERSIE 3 TOT 6 OVERNEMEN
 //
 // size = aantal bytes voor de checksum in die versie.
 // De nieuwere velden houden hun standaardwaarde.
@@ -476,7 +496,8 @@ bool loadSettings()
   }
 
   // Instellingen van een vorige v2-versie overnemen.
-  if (migrateSettings(5, SIZE_V5) ||
+  if (migrateSettings(6, SIZE_V6) ||
+      migrateSettings(5, SIZE_V5) ||
       migrateSettings(4, SIZE_V4) ||
       migrateSettings(3, SIZE_V3))
   {
@@ -664,6 +685,7 @@ void resetPID()
   // Versie 2: zoektoestand en handmatig rijden wissen
   lastSide = 0;
   searching = false;
+  manyBlack = false;
   manualActive = false;
   boostLevel = 0.0f;
 }
@@ -1147,6 +1169,9 @@ void showSettings(Stream &port)
 
   port.print(F("MID="));
   port.println(settings.midMs);
+
+  port.print(F("HOLD="));
+  port.println(settings.holdMs);
 
   port.print(F("RUNNING="));
   port.println(running ? 1 : 0);
@@ -1673,6 +1698,18 @@ void processCommand(char *command, Stream &port)
     settings.midMs = (uint16_t)value;
   }
 
+  else if (strcmp(name, "HOLD") == 0)
+  {
+    if (value < 0 || value > 200 ||
+        value != (int)value)
+    {
+      port.println(F("HOLD MOET 0..200 MS ZIJN"));
+      return;
+    }
+
+    settings.holdMs = (uint8_t)value;
+  }
+
   else
   {
     port.println(F("ONBEKENDE PARAMETER"));
@@ -1821,6 +1858,8 @@ void controlCycle()
 
   if (!lineDetected)
   {
+    manyBlack = false;
+
     // Versie 2: eerst LOST ms verder draaien naar de kant
     // waar de lijn het laatst was. Alleen als die kant
     // bekend is en LOST > 0; anders oud gedrag.
@@ -1901,7 +1940,24 @@ void controlCycle()
     else if (error < -1500.0f) lastSide = -1;
     else lastSide = 0;
   }
-  else if (lastSide != 0)
+
+  // Versie 7: HOLD. Komt de robot uit een bocht op het kruispunt, dan
+  // is lastSide nog bekend en zou hij hieronder de verkeerde afslag
+  // nemen. Daarom rijdt hij eerst HOLD ms verder met de laatste fout
+  // van voor het zwarte stuk (de D-term is dan 0).
+  bool many = (wide && lastSide != 0) ||
+              blackCount >= settings.crossMin;
+
+  if (many && !manyBlack)
+    manyBlackSinceMs = millis();
+
+  manyBlack = many;
+
+  if (many && millis() - manyBlackSinceMs < settings.holdMs)
+  {
+    error = previousError;
+  }
+  else if (wide && lastSide != 0)
   {
     int outer = settings.searchSpeed;
     int inner = -min(settings.backMax, settings.searchSpeed);
