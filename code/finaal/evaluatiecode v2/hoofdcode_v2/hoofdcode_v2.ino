@@ -43,6 +43,8 @@
 // - BRAKE:  1 = rechtermotor vooruit ook met slow decay, net als de
 //           linkermotor (beide remmen tussen de pulsen).
 //           0 = oud gedrag (rechts fast decay).
+// - Rondetijden: het kruispunt van het parcours dient als
+//   tijdmeetpunt (2 passages per ronde), zie RONDETIJDEN.
 // - EEPROM-versie 5; opgeslagen instellingen van versie 3 en 4 en
 //   van de evaluatiecode (versie 1) worden overgenomen.
 // ============================================================
@@ -203,6 +205,23 @@ unsigned long lostSinceMs = 0;
 bool manualActive = false;
 unsigned long manualLastMs = 0;
 const unsigned long MANUAL_TIMEOUT_MS = 400;
+
+// Rondetijden (zie RONDETIJDEN)
+const byte CROSS_MIN_BLACK = 6;              // zoveel zwarte sensoren = kruispunt
+const unsigned long CROSS_CENTER_MS = 30;    // lijn lag hoogstens zo lang geleden in het midden
+const unsigned long CROSS_LOCKOUT_MS = 1000; // kortste tijd tussen 2 kruispunten
+const byte CROSS_PER_LAP = 2;                // passages per ronde (parcours 1 en 2)
+
+unsigned int crossCount = 0;      // aantal passages sinds START
+unsigned long firstCrossMs = 0;   // eerste passage = begin van de tijdmeting
+unsigned long lastCrossMs = 0;
+unsigned long centeredMs = 0;     // laatste keer dat de lijn in het midden lag
+unsigned long lapStartMs = 0;
+unsigned long bestLapMs = 0;
+
+// Bericht dat teken per teken verstuurd wordt
+char lapMessage[28];
+byte lapMessagePos = 0;
 
 // Laatst aangestuurde PWM-waarden
 int lastLeftSpeed = 0;
@@ -626,6 +645,118 @@ void resetPID()
 
 
 // ============================================================
+// RONDETIJDEN
+//
+// Het parcours kruist zichzelf een keer. De robot rijdt dus twee
+// keer per ronde over het kruispunt, telkens in een andere
+// richting. Tussen passage 1 en 3 (3 en 5, ...) ligt precies
+// een ronde. De eerste passage start de tijdmeting.
+//
+// Kruispunt = CROSS_MIN_BLACK of meer sensoren zwart, terwijl de
+// lijn net daarvoor in het midden lag. In een krappe bocht zien
+// ook veel sensoren zwart, maar daar komt de lijn van de zijkant.
+//
+// Bericht per passage: KRUIS <nummer> <ms sinds passage 1>
+// SoftwareSerial blokkeert ongeveer 1 ms per teken. Daarom gaat
+// er hoogstens een teken per regelcyclus naar Bluetooth.
+// ============================================================
+
+void resetLaps()
+{
+  crossCount = 0;
+  bestLapMs = 0;
+  centeredMs = millis() - CROSS_CENTER_MS - 1;
+}
+
+void sendLapChar()
+{
+  char c = lapMessage[lapMessagePos];
+
+  if (c != '\0')
+  {
+    bluetooth.write(c);
+    lapMessagePos++;
+  }
+}
+
+// Rest van het bericht meteen versturen, zodat het niet door
+// een ander antwoord heen loopt.
+void flushLapMessage()
+{
+  while (lapMessage[lapMessagePos] != '\0')
+  {
+    sendLapChar();
+  }
+}
+
+void checkCrossing(float error)
+{
+  unsigned long now = millis();
+
+  // 1 of 2 zwarte sensoren = gewone lijn
+  if (blackCount <= 2 && fabs(error) <= 1500.0f)
+  {
+    centeredMs = now;
+  }
+
+  if (blackCount < CROSS_MIN_BLACK ||
+      now - centeredMs > CROSS_CENTER_MS)
+    return;
+
+  if (crossCount > 0 && now - lastCrossMs < CROSS_LOCKOUT_MS)
+    return;
+
+  lastCrossMs = now;
+
+  if (crossCount == 0)
+  {
+    firstCrossMs = now;
+    lapStartMs = now;
+  }
+  else if (crossCount % CROSS_PER_LAP == 0)
+  {
+    unsigned long lap = now - lapStartMs;
+
+    if (bestLapMs == 0 || lap < bestLapMs)
+      bestLapMs = lap;
+
+    lapStartMs = now;
+  }
+
+  crossCount++;
+
+  flushLapMessage();
+
+  strcpy(lapMessage, "KRUIS ");
+  utoa(crossCount, lapMessage + strlen(lapMessage), 10);
+  strcat(lapMessage, " ");
+  ultoa(now - firstCrossMs, lapMessage + strlen(lapMessage), 10);
+
+  Serial.println(lapMessage);
+
+  strcat(lapMessage, "\r\n");
+  lapMessagePos = 0;
+}
+
+// Overzicht na het stoppen
+void showLaps(Stream &port)
+{
+  if (crossCount <= CROSS_PER_LAP)
+    return;
+
+  port.print(F("RONDES: "));
+  port.print((crossCount - 1) / CROSS_PER_LAP);
+
+  port.print(F("  TIJD: "));
+  port.print((lapStartMs - firstCrossMs) / 1000.0f, 2);
+
+  port.print(F(" s  BESTE: "));
+  port.print(bestLapMs / 1000.0f, 2);
+  port.println(F(" s"));
+}
+
+
+// ============================================================
 // ROBOT STARTEN
 // ============================================================
 
@@ -634,6 +765,7 @@ void startRobot()
   // Eerst controleren of de lijn gezien wordt.
   // De regelcyclus zal daarna beslissen of rijden mag.
   resetPID();
+  resetLaps();
 
   running = true;
 
@@ -648,13 +780,22 @@ void startRobot()
 
 void stopRobot()
 {
+  bool wasRunning = running;
+
   running = false;
 
   stopMotors();
   resetPID();
+  flushLapMessage();
 
   Serial.println(F("STOP"));
   bluetooth.println(F("STOP"));
+
+  if (wasRunning)
+  {
+    showLaps(Serial);
+    showLaps(bluetooth);
+  }
 }
 
 
@@ -975,6 +1116,8 @@ void processCommand(char *command, Stream &port)
 
   if (len == 0)
     return;
+
+  flushLapMessage();
 
 
   // ----------------------------------------------------------
@@ -1620,6 +1763,8 @@ void controlCycle()
   // lijn van de zijkant (lastSide bekend), dan blijft de robot
   // ter plaatse naar die kant draaien. Kwam ze vanuit het midden
   // (bv. een kruising), dan gewoon verder met de PID.
+  checkCrossing(error);
+
   bool wide = settings.wideCount > 0 &&
               blackCount >= settings.wideCount;
 
@@ -1892,5 +2037,8 @@ void loop()
     }
 
     controlCycle();
+
+    // Rondetijd versturen, hoogstens 1 teken per cyclus
+    sendLapChar();
   }
 }

@@ -52,6 +52,10 @@
   .drivebox { flex: 1; min-width: 240px; }
   .drivebox input[type=range] { width: 220px; }
   .wheel { font-family: Consolas, monospace; font-size: 15px; margin-top: 8px; }
+  .laptime { font-family: Consolas, monospace; font-size: 30px; font-weight: 700; }
+  .laps td, .laps th { text-align: right; font-variant-numeric: tabular-nums; }
+  .laps td:first-child, .laps th:first-child { text-align: left; }
+  .laps tr.best td { background: #d7f5dd; font-weight: 700; } .laps tr.odd td { color: var(--warn); }
   kbd { background: #eef1f4; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 11px; }
 </style>
 </head>
@@ -99,6 +103,28 @@
         <button id="btnDebug" disabled>Debug aan</button>
       </div>
       <div class="hint">Een gewijzigde waarde wordt geel. Druk <kbd>Enter</kbd> in het vak of klik op "Gewijzigde waarden versturen". Een waarde staat pas na <b>Bewaren in EEPROM</b> blijvend op de robot.</div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>Rondetijden <span class="modeinfo">(alleen evaluatiecode v2, gemeten op het kruispunt)</span></h2>
+      <div class="row" style="gap:24px">
+        <span class="laptime" id="lapClock">0,00 s</span>
+        <span id="lapInfo">Druk op START. De tijd begint bij het eerste kruispunt.</span>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label>Parcours
+          <select id="track">
+            <option value="4144" selected>parcours 1 (4144 mm)</option>
+            <option value="4018">parcours 2 (4018 mm)</option>
+          </select>
+        </label>
+        <span id="lap3"></span>
+      </div>
+      <table class="laps" style="margin-top:8px">
+        <thead><tr><th>ronde</th><th>tijd</th><th>gemiddelde snelheid</th><th>opmerking</th></tr></thead>
+        <tbody id="laps"></tbody>
+      </table>
+      <div class="hint">De robot rijdt 2 keer per ronde over het kruispunt. Van passage 1 tot 3 is ronde 1, van 3 tot 5 ronde 2, enzovoort. Laat hem na 3 rondes nog doorrijden tot het kruispunt.</div>
     </div>
 
     <div class="card" style="margin-top:16px">
@@ -281,6 +307,72 @@ function setMode(m) {
 
 function setRunning(r) { setPill("runState", r ? "RIJDT" : "gestopt", r ? "run" : ""); }
 
+// ---------------------------------------------------------------- rondetijden
+// De robot stuurt bij elke passage "KRUIS <nummer> <ms sinds passage 1>".
+// Oneven nummers zijn telkens dezelfde richting: daartussen ligt 1 ronde.
+const PER_LAP = 2;
+const cross = {};             // nummer -> ms
+let lapTimer = null, lapLocal = 0;
+
+const sec = ms => (ms / 1000).toFixed(2).replace(".", ",") + " s";
+const speed = (laps, ms) => (laps * Number($("track").value) / ms).toFixed(2).replace(".", ",") + " m/s";
+
+function lapList() {
+  const out = [];
+  for (let n = 1 + PER_LAP; ; n += PER_LAP) {
+    if (!Object.keys(cross).some(k => Number(k) >= n)) return out;
+    const a = cross[n - PER_LAP], b = cross[n];
+    out.push(a === undefined || b === undefined ? null : b - a);   // null = bericht niet ontvangen
+  }
+}
+
+function renderLaps() {
+  const laps = lapList(), known = laps.filter(x => x !== null);
+  const sorted = known.slice().sort((a, b) => a - b), mid = sorted[(sorted.length - 1) >> 1];
+  // Verdacht: duidelijk langer of korter dan de andere rondes, of sneller dan 1,5 m/s
+  const odd = ms => ms > 1.25 * mid ? "kruispunt gemist?" : (ms < 0.75 * mid || Number($("track").value) / ms > 1.5) ? "te veel geteld?" : "";
+  const best = Math.min(...known.filter(ms => !odd(ms)));
+  $("laps").innerHTML = laps.map((ms, i) => ms === null
+    ? `<tr class="odd"><td>${i + 1}</td><td>–</td><td>–</td><td>bericht niet ontvangen</td></tr>`
+    : `<tr class="${odd(ms) ? "odd" : ms === best ? "best" : ""}"><td>${i + 1}</td><td>${sec(ms)}</td><td>${speed(1, ms)}</td><td>${odd(ms) || (ms === best ? "beste" : "")}</td></tr>`).join("");
+  // Beste 3 rondes na elkaar, zonder verdachte rondes
+  let b3 = Infinity;
+  for (let i = 0; i + 3 <= laps.length; i++) {
+    const s = laps.slice(i, i + 3);
+    if (s.every(ms => ms !== null && !odd(ms))) b3 = Math.min(b3, s[0] + s[1] + s[2]);
+  }
+  $("lap3").innerHTML = b3 < Infinity ? `Beste 3 rondes na elkaar: <b>${sec(b3)}</b> (${speed(3, b3)})` : "";
+}
+
+function lapStop() { clearInterval(lapTimer); lapTimer = null; }
+
+function lapReset() {
+  lapStop();
+  for (const k in cross) delete cross[k];
+  $("lapClock").textContent = sec(0);
+  $("lapInfo").textContent = "Wachten op het eerste kruispunt…";
+  renderLaps();
+}
+
+function lapCross(n, ms) {
+  if (n === 1) lapReset();
+  cross[n] = ms;
+  lapLocal = performance.now() - ms;
+  if (!lapTimer) lapTimer = setInterval(() => { $("lapClock").textContent = sec(performance.now() - lapLocal); }, 50);
+  $("lapClock").textContent = sec(ms);
+  $("lapInfo").textContent = "Kruispunt " + n + " gezien, ronde " + (Math.floor((n - 1) / PER_LAP) + 1) + " bezig";
+  renderLaps();
+}
+
+function lapEnd() {
+  if (!lapTimer) return;
+  lapStop();
+  const n = Math.max(...Object.keys(cross).map(Number));
+  const last = n - (n - 1) % PER_LAP;              // laatste volledige ronde
+  $("lapClock").textContent = sec(cross[last] || 0);
+  $("lapInfo").textContent = "Gestopt: " + (last - 1) / PER_LAP + " volledige ronde(s)";
+}
+
 // ---------------------------------------------------------------- ontvangen
 // Herkent:
 //  modulair    : "Linefollower v..." , "  kp = 3.0000" , "OK kp = 3.0000 ..." , "OK start" , "OK stop"
@@ -294,8 +386,10 @@ function handleLine(line) {
 
   if (/^Linefollower v/.test(t)) { setMode("finaal"); setRunning(/RIJDT/.test(t)); return; }
   if (/=== INSTELLINGEN ===/.test(t)) { setMode("eval"); return; }
-  if (/^OK start/.test(t) || t === "START") { setRunning(true); return; }
-  if (/^OK stop/.test(t) || t === "STOP") { setRunning(false); return; }
+  if (/^OK start/.test(t) || t === "START") { setRunning(true); lapReset(); return; }
+  if (/^OK stop/.test(t) || t === "STOP") { setRunning(false); lapEnd(); return; }
+  const k = /^KRUIS (\d+) (\d+)$/.exec(t);
+  if (k) { lapCross(Number(k[1]), Number(k[2])); return; }
 
   const m = /^(?:OK\s+)?([A-Za-z]+)\s*=\s*(-?\d+(?:\.\d+)?)\b/.exec(t);
   if (!m) return;
@@ -470,6 +564,8 @@ $("cmd").addEventListener("keydown", e => {
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && writer) { queue.length = 0; releaseAll(); if (isV2()) writeRaw("DRV 0 0"); $("btnStop").onclick(); }
 });
+
+$("track").addEventListener("change", renderLaps);
 
 // ---------------------------------------------------------------- handmatig rijden
 // Stuurt elke 120 ms "DRV <links> <rechts>" zolang een richting ingedrukt is.

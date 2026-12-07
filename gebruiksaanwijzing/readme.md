@@ -95,6 +95,14 @@ Zelf afregelen:
 4. Verhoog `SPEED` in stappen van 10, en daarna `FAST`. Vliegt hij uit een bocht, zet dan eerst `FAST` lager.
 5. `SAVE`
 
+### rondetijden
+1. Zet de robot op parcours 1 of 2 en kies dat parcours in de app.
+2. Druk op START. De tijd begint bij het **eerste kruispunt**.
+3. Laat de robot rijden tot hij 7 keer over het kruispunt gereden is: dat zijn 3 volledige rondes.
+4. Druk op STOP. De app toont de tijd per ronde en de beste 3 rondes na elkaar.
+
+De eerste ronde heeft een vliegende start. De tijd is dus niet precies dezelfde als met een stopwatch vanaf stilstand.
+
 ### start/stop button
 - **Locatie:** de drukknop op de perfboard (D10).
 - Eén keer drukken: rijden. Opnieuw drukken: stoppen. De knop werkt pas na de kalibratie.
