@@ -211,6 +211,7 @@ const byte CROSS_MIN_BLACK = 6;              // zoveel zwarte sensoren = kruispu
 const unsigned long CROSS_CENTER_MS = 30;    // lijn lag hoogstens zo lang geleden in het midden
 const unsigned long CROSS_LOCKOUT_MS = 1000; // kortste tijd tussen 2 kruispunten
 const byte CROSS_PER_LAP = 2;                // passages per ronde (parcours 1 en 2)
+const byte LAPS_TO_TIME = 3;                 // na zoveel rondes stopt de tijdmeting
 
 unsigned int crossCount = 0;      // aantal passages sinds START
 unsigned long firstCrossMs = 0;   // eerste passage = begin van de tijdmeting
@@ -650,7 +651,8 @@ void resetPID()
 // Het parcours kruist zichzelf een keer. De robot rijdt dus twee
 // keer per ronde over het kruispunt, telkens in een andere
 // richting. Tussen passage 1 en 3 (3 en 5, ...) ligt precies
-// een ronde. De eerste passage start de tijdmeting.
+// een ronde. De eerste passage start de tijdmeting, na
+// LAPS_TO_TIME rondes (passage 7) stopt ze. De robot rijdt door.
 //
 // Kruispunt = CROSS_MIN_BLACK of meer sensoren zwart, terwijl de
 // lijn net daarvoor in het midden lag. In een krappe bocht zien
@@ -691,6 +693,10 @@ void flushLapMessage()
 
 void checkCrossing(float error)
 {
+  // Alle rondes gemeten
+  if (crossCount > LAPS_TO_TIME * CROSS_PER_LAP)
+    return;
+
   unsigned long now = millis();
 
   // 1 of 2 zwarte sensoren = gewone lijn

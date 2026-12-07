@@ -98,8 +98,8 @@ Zelf afregelen:
 ### rondetijden
 1. Zet de robot op parcours 1 of 2 en kies dat parcours in de app.
 2. Druk op START. De tijd begint bij het **eerste kruispunt**.
-3. Laat de robot rijden tot hij 7 keer over het kruispunt gereden is: dat zijn 3 volledige rondes.
-4. Druk op STOP. De app toont de tijd per ronde en de beste 3 rondes na elkaar.
+3. Laat de robot rijden tot hij 7 keer over het kruispunt gereden is: dat zijn 3 volledige rondes. Daar stopt de tijd vanzelf; de robot rijdt door.
+4. Druk op STOP. De app toont de tijd per ronde en het totaal.
 
 De eerste ronde heeft een vliegende start. De tijd is dus niet precies dezelfde als met een stopwatch vanaf stilstand.
 

@@ -124,7 +124,7 @@
         <thead><tr><th>ronde</th><th>tijd</th><th>gemiddelde snelheid</th><th>opmerking</th></tr></thead>
         <tbody id="laps"></tbody>
       </table>
-      <div class="hint">De robot rijdt 2 keer per ronde over het kruispunt. Van passage 1 tot 3 is ronde 1, van 3 tot 5 ronde 2, enzovoort. Laat hem na 3 rondes nog doorrijden tot het kruispunt.</div>
+      <div class="hint">De robot rijdt 2 keer per ronde over het kruispunt. Passage 1 start de tijd, passage 3 is ronde 1, passage 5 is ronde 2 en passage 7 is ronde 3. Daar stopt de tijd; de robot rijdt door tot je op STOP drukt.</div>
     </div>
 
     <div class="card" style="margin-top:16px">
@@ -310,7 +310,7 @@ function setRunning(r) { setPill("runState", r ? "RIJDT" : "gestopt", r ? "run" 
 // ---------------------------------------------------------------- rondetijden
 // De robot stuurt bij elke passage "KRUIS <nummer> <ms sinds passage 1>".
 // Oneven nummers zijn telkens dezelfde richting: daartussen ligt 1 ronde.
-const PER_LAP = 2;
+const PER_LAP = 2, LAPS = 3;  // na 3 rondes (passage 7) stopt de tijdmeting
 const cross = {};             // nummer -> ms
 let lapTimer = null, lapLocal = 0;
 
@@ -335,13 +335,13 @@ function renderLaps() {
   $("laps").innerHTML = laps.map((ms, i) => ms === null
     ? `<tr class="odd"><td>${i + 1}</td><td>–</td><td>–</td><td>bericht niet ontvangen</td></tr>`
     : `<tr class="${odd(ms) ? "odd" : ms === best ? "best" : ""}"><td>${i + 1}</td><td>${sec(ms)}</td><td>${speed(1, ms)}</td><td>${odd(ms) || (ms === best ? "beste" : "")}</td></tr>`).join("");
-  // Beste 3 rondes na elkaar, zonder verdachte rondes
+  // Totaal van 3 rondes, zonder verdachte rondes
   let b3 = Infinity;
   for (let i = 0; i + 3 <= laps.length; i++) {
     const s = laps.slice(i, i + 3);
     if (s.every(ms => ms !== null && !odd(ms))) b3 = Math.min(b3, s[0] + s[1] + s[2]);
   }
-  $("lap3").innerHTML = b3 < Infinity ? `Beste 3 rondes na elkaar: <b>${sec(b3)}</b> (${speed(3, b3)})` : "";
+  $("lap3").innerHTML = b3 < Infinity ? `Totaal 3 rondes: <b>${sec(b3)}</b> (${speed(3, b3)})` : "";
 }
 
 function lapStop() { clearInterval(lapTimer); lapTimer = null; }
@@ -362,6 +362,11 @@ function lapCross(n, ms) {
   $("lapClock").textContent = sec(ms);
   $("lapInfo").textContent = "Kruispunt " + n + " gezien, ronde " + (Math.floor((n - 1) / PER_LAP) + 1) + " bezig";
   renderLaps();
+  if (n >= 1 + LAPS * PER_LAP) {
+    lapStop();
+    $("lapClock").textContent = sec(ms);
+    $("lapInfo").textContent = "Klaar: " + LAPS + " rondes gemeten. Je mag op STOP drukken.";
+  }
 }
 
 function lapEnd() {
