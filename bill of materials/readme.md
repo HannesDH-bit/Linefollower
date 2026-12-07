@@ -1,5 +1,7 @@
 ## Bill of materials
 
+Dit is de lijst van plan B, de gebouwde robot. De lijst met packages voor de eigen print staat in [plan A](plan%20A.md).
+
 Alleen de onderdelen die effectief in één robot gebruikt worden. Reserveonderdelen (2 extra cellen, 1 extra motor, 1 extra DRV8833, enz.) zijn niet opgenomen. Bij onderdelen die per verpakking gekocht werden, is de prijs per stuk = verpakkingsprijs / aantal per verpakking.
 
 | volgnummer | naam | omschrijving | nieuw/recup | kostprijs/stuk | aantal | subtotaal |

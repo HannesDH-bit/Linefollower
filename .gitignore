@@ -2,3 +2,9 @@
 *.dwl
 *.dwl2
 *.bak
+
+# KiCad lokale bestanden
+*.kicad_prl
+*-backups/
+fp-info-cache
+*.lck

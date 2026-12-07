@@ -9,6 +9,7 @@ De DSN-MINI-360 is een kleine, instelbare buckconverter van een webshop. Er best
 | uitgangsstroom | 3 A piek, ongeveer 1,8 A continu (module koelt slecht) | MP2307: 3 A; module: productbeschrijvingen |
 | schakelfrequentie | 340 kHz | MP2307-datasheet |
 | afmetingen | ongeveer 17 × 11 × 3,8 mm | productbeschrijvingen |
+| gaten | 4 hoekgaten, hart op hart 15,24 × 9,144 mm | [components101](https://components101.com/modules/mini360-dc-dc-buck-converter-module), niet nagemeten op de eigen module |
 | aansluitingen | IN+, IN−, OUT+, OUT− (IN− en OUT− zijn intern verbonden) | module |
 
 MP2307-datasheet: <https://www.monolithicpower.com/en/mp2307.html>. Een automatische download was niet mogelijk; download de PDF handmatig en zet hem in deze map als `MP2307.pdf`.
