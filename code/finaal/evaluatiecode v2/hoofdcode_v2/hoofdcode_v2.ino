@@ -208,7 +208,8 @@ const unsigned long MANUAL_TIMEOUT_MS = 400;
 
 // Rondetijden (zie RONDETIJDEN)
 const byte CROSS_MIN_BLACK = 6;              // zoveel zwarte sensoren = kruispunt
-const unsigned long CROSS_CENTER_MS = 30;    // lijn lag hoogstens zo lang geleden in het midden
+const byte LINE_MAX_BLACK = 4;               // tot zoveel zwarte sensoren = gewone lijn
+const unsigned long CROSS_CENTER_MS = 50;    // lijn lag hoogstens zo lang geleden in het midden
 const unsigned long CROSS_LOCKOUT_MS = 1000; // kortste tijd tussen 2 kruispunten
 const byte CROSS_PER_LAP = 2;                // passages per ronde (parcours 1 en 2)
 const byte LAPS_TO_TIME = 3;                 // na zoveel rondes stopt de tijdmeting
@@ -219,6 +220,10 @@ unsigned long lastCrossMs = 0;
 unsigned long centeredMs = 0;     // laatste keer dat de lijn in het midden lag
 unsigned long lapStartMs = 0;
 unsigned long bestLapMs = 0;
+
+// Controle van de herkenning, getoond na STOP
+byte mostBlack = 0;                 // meeste zwarte sensoren tegelijk
+unsigned long shortestCenterMs = 0; // kortste tijd tussen 'midden' en 'kruispunt'
 
 // Bericht dat teken per teken verstuurd wordt
 char lapMessage[28];
@@ -667,6 +672,8 @@ void resetLaps()
 {
   crossCount = 0;
   bestLapMs = 0;
+  mostBlack = 0;
+  shortestCenterMs = 9999;
   centeredMs = millis() - CROSS_CENTER_MS - 1;
 }
 
@@ -699,14 +706,25 @@ void checkCrossing(float error)
 
   unsigned long now = millis();
 
-  // 1 of 2 zwarte sensoren = gewone lijn
-  if (blackCount <= 2 && fabs(error) <= 1500.0f)
+  // Gewone lijn in het midden. Met een lage TH zien ook de
+  // sensoren naast de lijn zwart, dus tot LINE_MAX_BLACK.
+  if (blackCount <= LINE_MAX_BLACK && fabs(error) <= 1500.0f)
   {
     centeredMs = now;
   }
 
-  if (blackCount < CROSS_MIN_BLACK ||
-      now - centeredMs > CROSS_CENTER_MS)
+  if (blackCount > mostBlack)
+    mostBlack = blackCount;
+
+  if (blackCount < CROSS_MIN_BLACK)
+    return;
+
+  unsigned long sinceCenter = now - centeredMs;
+
+  if (sinceCenter < shortestCenterMs)
+    shortestCenterMs = sinceCenter;
+
+  if (sinceCenter > CROSS_CENTER_MS)
     return;
 
   if (crossCount > 0 && now - lastCrossMs < CROSS_LOCKOUT_MS)
@@ -747,6 +765,16 @@ void checkCrossing(float error)
 // Overzicht na het stoppen
 void showLaps(Stream &port)
 {
+  port.print(F("KRUISPUNTEN: "));
+  port.print(crossCount);
+
+  port.print(F("  MEESTE ZWART: "));
+  port.print(mostBlack);
+
+  port.print(F("  MIDDEN: "));
+  port.print(shortestCenterMs);
+  port.println(F(" ms"));
+
   if (crossCount <= CROSS_PER_LAP)
     return;
 
