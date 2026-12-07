@@ -107,7 +107,7 @@ Zelf afregelen:
 3. Laat de robot 3 rondes rijden tot de klok vanzelf stopt: na 4 meldingen (1 keer per ronde) of 7 meldingen (2 keer per ronde). De robot rijdt door.
 4. Druk op STOP. De app toont de tijd per ronde en het totaal.
 
-Na STOP toont de app wat de robot gezien heeft (`KRUISPUNTEN: … MEESTE ZWART: … SAMEN: … MIDDEN: …`). Mist hij het kruispunt, zet `CROSS` dan lager dan of gelijk aan `SAMEN`, of `MID` hoger dan `MIDDEN`. Telt hij ook een bocht mee, zet `CROSS` dan hoger of `MID` lager.
+Na STOP toont de app wat de robot gezien heeft (`KRUISPUNTEN: … MEESTE ZWART: … SAMEN: … MIDDEN: …`). Mist hij het kruispunt, zet `CROSS` dan lager dan of gelijk aan `SAMEN`, of `MID` hoger dan `MIDDEN`. Telt hij ook een bocht mee (vals kruispunt), zet `CROSS` dan één hoger (6, daarna 7). Het maximum is 8, maar dan moeten alle sensoren zwart zien en mist hij sneller een kruispunt.
 
 De regel `RONDES: … TIJD: …` die de robot zelf na STOP stuurt, rekent altijd met 2 meldingen per ronde. Gebruik bij 1 keer per ronde de tijden in de app.
 
