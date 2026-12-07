@@ -50,7 +50,10 @@
 //           zijn koers aan. Een kruispunt is dan al voorbij; pas als
 //           het zwart blijft (krappe bocht), draait hij ter plaatse.
 //           HOLD=0 = oud gedrag (meteen draaien).
-// - EEPROM-versie 7; opgeslagen instellingen van versie 3 tot 6 en
+// - SLOW:   zo lang [ms] remt de robot als na een lang recht stuk een
+//           bocht begint: SPEED min FAST in plaats van SPEED plus FAST.
+//           SLOW=0 = uit.
+// - EEPROM-versie 8; opgeslagen instellingen van versie 3 tot 7 en
 //   van de evaluatiecode (versie 1) worden overgenomen.
 // ============================================================
 
@@ -89,7 +92,7 @@ SoftwareSerial bluetooth(7, 8);  // RX, TX
 // ============================================================
 
 const uint32_t EEPROM_MAGIC = 0x4C463031UL;
-const uint16_t SETTINGS_VERSION = 7;
+const uint16_t SETTINGS_VERSION = 8;
 
 struct Settings
 {
@@ -131,21 +134,25 @@ struct Settings
   // Nieuw in versie 7
   uint8_t holdMs;        // koers aanhouden bij plots veel zwart (kruispunt) [ms], 0 = uit
 
+  // Nieuw in versie 8
+  uint8_t slowMs;        // remtijd bij het begin van een bocht na een recht stuk [ms], 0 = uit
+
   uint16_t checksum;
 };
 
-// Versie 3 tot 6 hebben dezelfde velden op dezelfde plaats, maar
+// Versie 3 tot 7 hebben dezelfde velden op dezelfde plaats, maar
 // stoppen vroeger. Hun checksum staat waar nu het eerste nieuwe
 // veld begint: FAST (versie 3), BRAKE (versie 4), CROSS (versie 5),
-// HOLD (versie 6).
+// HOLD (versie 6), SLOW (versie 7).
 const size_t SIZE_V3 = offsetof(Settings, fastBoost);
 const size_t SIZE_V4 = offsetof(Settings, brake);
 const size_t SIZE_V5 = offsetof(Settings, crossMin);
 const size_t SIZE_V6 = offsetof(Settings, holdMs);
+const size_t SIZE_V7 = offsetof(Settings, slowMs);
 
 // Controle bij het compileren: deze plaatsen mogen niet verschuiven.
 static_assert(SIZE_V3 == 39 && SIZE_V4 == 41 &&
-              SIZE_V5 == 42 && SIZE_V6 == 45,
+              SIZE_V5 == 42 && SIZE_V6 == 45 && SIZE_V7 == 46,
               "Opbouw van Settings is veranderd");
 
 // Opbouw van versie 1 (evaluatiecode), alleen om oude
@@ -195,6 +202,14 @@ bool running = false;
 bool lineDetected = false;
 int blackCount = 0;          // aantal sensoren dat zwart ziet (versie 3)
 float boostLevel = 0.0f;      // huidige extra snelheid op rechte stukken (versie 4)
+
+// Remmen na een recht stuk (SLOW, versie 8)
+const float STRAIGHT_MIN = 0.7f;  // recht stuk van minstens ongeveer 360 ms
+float straightLevel = 0.0f;       // 0..1, loopt op zolang de lijn in het midden ligt
+bool slowActive = false;          // remtijd loopt
+unsigned long slowSinceMs = 0;
+float slowPwm = 0.0f;             // zoveel PWM onder SPEED tijdens het remmen
+bool brakingNow = false;          // deze cyclus remmen: ook rechts slow decay
 
 int sensorRaw[8];
 int sensorNormalized[8];
@@ -324,6 +339,9 @@ void setDefaultSettings()
 
   // Nieuw in versie 7
   settings.holdMs = 0;      // uit; zelfde gedrag als versie 6
+
+  // Nieuw in versie 8
+  settings.slowMs = 0;      // uit; zelfde gedrag als versie 7
 }
 
 
@@ -425,6 +443,9 @@ bool validSettings(const Settings &data)
   if (data.holdMs > 200)
     return false;
 
+  if (data.slowMs > 200)
+    return false;
+
   return true;
 }
 
@@ -445,7 +466,7 @@ void saveSettings()
 
 
 // ============================================================
-// INSTELLINGEN VAN VERSIE 3 TOT 6 OVERNEMEN
+// INSTELLINGEN VAN VERSIE 3 TOT 7 OVERNEMEN
 //
 // size = aantal bytes voor de checksum in die versie.
 // De nieuwere velden houden hun standaardwaarde.
@@ -496,7 +517,8 @@ bool loadSettings()
   }
 
   // Instellingen van een vorige v2-versie overnemen.
-  if (migrateSettings(6, SIZE_V6) ||
+  if (migrateSettings(7, SIZE_V7) ||
+      migrateSettings(6, SIZE_V6) ||
       migrateSettings(5, SIZE_V5) ||
       migrateSettings(4, SIZE_V4) ||
       migrateSettings(3, SIZE_V3))
@@ -627,7 +649,7 @@ void setRightMotor(int speedMotor)
     digitalWrite(M2_IN2, LOW);
     digitalWrite(M2_IN1, LOW);
   }
-  else if (speedMotor > 0 && settings.brake)
+  else if (speedMotor > 0 && (settings.brake || brakingNow))
   {
     // Versie 5, BRAKE=1: slow decay, net als de linkermotor.
     // IN2 HIGH, omgekeerde PWM op IN1 (D6).
@@ -688,6 +710,9 @@ void resetPID()
   manyBlack = false;
   manualActive = false;
   boostLevel = 0.0f;
+  straightLevel = 0.0f;
+  slowActive = false;
+  brakingNow = false;
 }
 
 
@@ -1172,6 +1197,9 @@ void showSettings(Stream &port)
 
   port.print(F("HOLD="));
   port.println(settings.holdMs);
+
+  port.print(F("SLOW="));
+  port.println(settings.slowMs);
 
   port.print(F("RUNNING="));
   port.println(running ? 1 : 0);
@@ -1710,6 +1738,18 @@ void processCommand(char *command, Stream &port)
     settings.holdMs = (uint8_t)value;
   }
 
+  else if (strcmp(name, "SLOW") == 0)
+  {
+    if (value < 0 || value > 200 ||
+        value != (int)value)
+    {
+      port.println(F("SLOW MOET 0..200 MS ZIJN"));
+      return;
+    }
+
+    settings.slowMs = (uint8_t)value;
+  }
+
   else
   {
     port.println(F("ONBEKENDE PARAMETER"));
@@ -1829,6 +1869,8 @@ void controlCycle()
   // ook als de robot stilstaat.
   readSensors();
 
+  brakingNow = false;
+
   // De LED wordt in readSensors() al aangepast.
 
 
@@ -1859,6 +1901,8 @@ void controlCycle()
   if (!lineDetected)
   {
     manyBlack = false;
+    straightLevel = 0.0f;
+    slowActive = false;
 
     // Versie 2: eerst LOST ms verder draaien naar de kant
     // waar de lijn het laatst was. Alleen als die kant
@@ -1968,6 +2012,8 @@ void controlCycle()
       setMotors(inner, outer);
 
     previousError = error;     // geen D-sprong bij het verlaten
+    straightLevel = 0.0f;
+    slowActive = false;
     return;
   }
 
@@ -2032,6 +2078,40 @@ void controlCycle()
     boostLevel += (boostTarget - boostLevel) * (settings.cycleMs / 300.0f);
 
   int base = settings.baseSpeed + (int)boostLevel;
+
+  // Versie 8: SLOW. straightLevel loopt op zoals FAST (ongeveer
+  // 300 ms). Schuift de lijn na een lang recht stuk uit het midden,
+  // dan begint een bocht: SLOW ms lang SPEED min FAST. Het sturen
+  // gaat gewoon door. Veel zwart (kruispunt) telt niet als bocht.
+  if (fabs(error) < 1000.0f)
+  {
+    straightLevel += (1.0f - straightLevel) * (settings.cycleMs / 300.0f);
+  }
+  else if (!many)
+  {
+    if (settings.slowMs > 0 && straightLevel >= STRAIGHT_MIN)
+    {
+      slowActive = true;
+      slowSinceMs = millis();
+      slowPwm = settings.fastBoost * straightLevel;
+    }
+
+    straightLevel = 0.0f;
+  }
+
+  if (slowActive)
+  {
+    if (millis() - slowSinceMs < settings.slowMs)
+    {
+      base = max(settings.baseSpeed - (int)slowPwm, 0);
+      boostLevel = 0.0f;
+      brakingNow = true;
+    }
+    else
+    {
+      slowActive = false;
+    }
+  }
 
   float outerPart = 2.0f * settings.diff * correction;
   float innerPart = 2.0f * (1.0f - settings.diff) * correction;
