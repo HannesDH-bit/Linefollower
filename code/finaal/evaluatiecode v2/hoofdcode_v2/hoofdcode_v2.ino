@@ -45,7 +45,8 @@
 //           0 = oud gedrag (rechts fast decay).
 // - Rondetijden: het kruispunt van het parcours dient als
 //   tijdmeetpunt (2 passages per ronde), zie RONDETIJDEN.
-// - EEPROM-versie 5; opgeslagen instellingen van versie 3 en 4 en
+//   CROSS en MID stellen de herkenning van het kruispunt in.
+// - EEPROM-versie 6; opgeslagen instellingen van versie 3, 4 en 5 en
 //   van de evaluatiecode (versie 1) worden overgenomen.
 // ============================================================
 
@@ -84,7 +85,7 @@ SoftwareSerial bluetooth(7, 8);  // RX, TX
 // ============================================================
 
 const uint32_t EEPROM_MAGIC = 0x4C463031UL;
-const uint16_t SETTINGS_VERSION = 5;
+const uint16_t SETTINGS_VERSION = 6;
 
 struct Settings
 {
@@ -119,17 +120,22 @@ struct Settings
   // Nieuw in versie 5
   uint8_t brake;         // 1 = rechtermotor vooruit met slow decay (zoals links), 0 = oud gedrag
 
+  // Nieuw in versie 6: herkenning van het kruispunt
+  uint8_t crossMin;      // zoveel sensoren (kort na elkaar) zwart = kruispunt
+  uint16_t midMs;        // lijn lag hoogstens zo lang geleden in het midden, 0 = niet controleren
+
   uint16_t checksum;
 };
 
-// Versie 3 en 4 hebben dezelfde velden op dezelfde plaats, maar
+// Versie 3, 4 en 5 hebben dezelfde velden op dezelfde plaats, maar
 // stoppen vroeger. Hun checksum staat waar nu het eerste nieuwe
-// veld begint: FAST (versie 3) en BRAKE (versie 4).
+// veld begint: FAST (versie 3), BRAKE (versie 4), CROSS (versie 5).
 const size_t SIZE_V3 = offsetof(Settings, fastBoost);
 const size_t SIZE_V4 = offsetof(Settings, brake);
+const size_t SIZE_V5 = offsetof(Settings, crossMin);
 
 // Controle bij het compileren: deze plaatsen mogen niet verschuiven.
-static_assert(SIZE_V3 == 39 && SIZE_V4 == 41,
+static_assert(SIZE_V3 == 39 && SIZE_V4 == 41 && SIZE_V5 == 42,
               "Opbouw van Settings is veranderd");
 
 // Opbouw van versie 1 (evaluatiecode), alleen om oude
@@ -207,9 +213,8 @@ unsigned long manualLastMs = 0;
 const unsigned long MANUAL_TIMEOUT_MS = 400;
 
 // Rondetijden (zie RONDETIJDEN)
-const byte CROSS_MIN_BLACK = 6;              // zoveel zwarte sensoren = kruispunt
 const byte LINE_MAX_BLACK = 4;               // tot zoveel zwarte sensoren = gewone lijn
-const unsigned long CROSS_CENTER_MS = 50;    // lijn lag hoogstens zo lang geleden in het midden
+const unsigned long CROSS_WINDOW_MS = 25;   // sensoren die binnen deze tijd zwart zagen, tellen samen
 const unsigned long CROSS_LOCKOUT_MS = 1000; // kortste tijd tussen 2 kruispunten
 const byte CROSS_PER_LAP = 2;                // passages per ronde (parcours 1 en 2)
 const byte LAPS_TO_TIME = 3;                 // na zoveel rondes stopt de tijdmeting
@@ -218,12 +223,15 @@ unsigned int crossCount = 0;      // aantal passages sinds START
 unsigned long firstCrossMs = 0;   // eerste passage = begin van de tijdmeting
 unsigned long lastCrossMs = 0;
 unsigned long centeredMs = 0;     // laatste keer dat de lijn in het midden lag
+unsigned long blackMs[8];         // laatste keer dat elke sensor zwart zag
+bool crossActive = false;         // bezig over een breed zwart stuk
 unsigned long lapStartMs = 0;
 unsigned long bestLapMs = 0;
 
 // Controle van de herkenning, getoond na STOP
 byte mostBlack = 0;                 // meeste zwarte sensoren tegelijk
-unsigned long shortestCenterMs = 0; // kortste tijd tussen 'midden' en 'kruispunt'
+byte mostTogether = 0;              // idem, kort na elkaar (CROSS_WINDOW_MS)
+unsigned long shortestCenterMs = 0; // kortste tijd sinds 'midden' bij een breed zwart stuk
 
 // Bericht dat teken per teken verstuurd wordt
 char lapMessage[28];
@@ -295,6 +303,10 @@ void setDefaultSettings()
 
   // Nieuw in versie 5
   settings.brake = 0;       // uit; zelfde gedrag als versie 4
+
+  // Nieuw in versie 6
+  settings.crossMin = 6;
+  settings.midMs = 60;
 }
 
 
@@ -387,6 +399,12 @@ bool validSettings(const Settings &data)
   if (data.brake > 1)
     return false;
 
+  if (data.crossMin < 4 || data.crossMin > 8)
+    return false;
+
+  if (data.midMs > 500)
+    return false;
+
   return true;
 }
 
@@ -407,7 +425,7 @@ void saveSettings()
 
 
 // ============================================================
-// INSTELLINGEN VAN VERSIE 3 OF 4 OVERNEMEN
+// INSTELLINGEN VAN VERSIE 3, 4 OF 5 OVERNEMEN
 //
 // size = aantal bytes voor de checksum in die versie.
 // De nieuwere velden houden hun standaardwaarde.
@@ -458,7 +476,8 @@ bool loadSettings()
   }
 
   // Instellingen van een vorige v2-versie overnemen.
-  if (migrateSettings(4, SIZE_V4) ||
+  if (migrateSettings(5, SIZE_V5) ||
+      migrateSettings(4, SIZE_V4) ||
       migrateSettings(3, SIZE_V3))
   {
     return true;
@@ -659,9 +678,12 @@ void resetPID()
 // een ronde. De eerste passage start de tijdmeting, na
 // LAPS_TO_TIME rondes (passage 7) stopt ze. De robot rijdt door.
 //
-// Kruispunt = CROSS_MIN_BLACK of meer sensoren zwart, terwijl de
-// lijn net daarvoor in het midden lag. In een krappe bocht zien
-// ook veel sensoren zwart, maar daar komt de lijn van de zijkant.
+// Kruispunt = CROSS of meer sensoren zwart binnen CROSS_WINDOW_MS,
+// ook aan de linker- en de rechterkant van de balk. Rijdt de robot
+// wat schuin, dan worden de sensoren immers kort na elkaar zwart.
+// De lijn moet hoogstens MID ms eerder in het midden gelegen hebben.
+// In een krappe bocht zien ook veel sensoren zwart, maar daar komt
+// de lijn van de zijkant.
 //
 // Bericht per passage: KRUIS <nummer> <ms sinds passage 1>
 // SoftwareSerial blokkeert ongeveer 1 ms per teken. Daarom gaat
@@ -673,8 +695,15 @@ void resetLaps()
   crossCount = 0;
   bestLapMs = 0;
   mostBlack = 0;
+  mostTogether = 0;
   shortestCenterMs = 9999;
-  centeredMs = millis() - CROSS_CENTER_MS - 1;
+  crossActive = false;
+
+  // Alles 'lang geleden'
+  centeredMs = millis() - 1000;
+
+  for (byte i = 0; i < 8; i++)
+    blackMs[i] = centeredMs;
 }
 
 void sendLapChar()
@@ -713,18 +742,49 @@ void checkCrossing(float error)
     centeredMs = now;
   }
 
+  // Sensoren tellen die nu of net daarvoor zwart zagen
+  byte together = 0;
+  bool leftSeen = false;
+  bool rightSeen = false;
+
+  for (byte i = 0; i < 8; i++)
+  {
+    if (sensorRaw[i] >= settings.blackThreshold)
+      blackMs[i] = now;
+
+    if (now - blackMs[i] <= CROSS_WINDOW_MS)
+    {
+      together++;
+
+      if (i <= 1) leftSeen = true;
+      if (i >= 6) rightSeen = true;
+    }
+  }
+
   if (blackCount > mostBlack)
     mostBlack = blackCount;
 
-  if (blackCount < CROSS_MIN_BLACK)
+  if (together > mostTogether)
+    mostTogether = together;
+
+  if (together < settings.crossMin || !leftSeen || !rightSeen)
+  {
+    crossActive = false;
     return;
+  }
+
+  // Alleen het begin van een breed zwart stuk beoordelen
+  if (crossActive)
+    return;
+
+  crossActive = true;
 
   unsigned long sinceCenter = now - centeredMs;
 
   if (sinceCenter < shortestCenterMs)
     shortestCenterMs = sinceCenter;
 
-  if (sinceCenter > CROSS_CENTER_MS)
+  if (settings.midMs > 0 && sinceCenter > settings.midMs)
     return;
 
   if (crossCount > 0 && now - lastCrossMs < CROSS_LOCKOUT_MS)
@@ -770,6 +830,9 @@ void showLaps(Stream &port)
 
   port.print(F("  MEESTE ZWART: "));
   port.print(mostBlack);
+
+  port.print(F("  SAMEN: "));
+  port.print(mostTogether);
 
   port.print(F("  MIDDEN: "));
   port.print(shortestCenterMs);
@@ -1078,6 +1141,12 @@ void showSettings(Stream &port)
 
   port.print(F("BRAKE="));
   port.println(settings.brake);
+
+  port.print(F("CROSS="));
+  port.println(settings.crossMin);
+
+  port.print(F("MID="));
+  port.println(settings.midMs);
 
   port.print(F("RUNNING="));
   port.println(running ? 1 : 0);
@@ -1578,6 +1647,30 @@ void processCommand(char *command, Stream &port)
     }
 
     settings.brake = (uint8_t)value;
+  }
+
+  else if (strcmp(name, "CROSS") == 0)
+  {
+    if (value < 4 || value > 8 ||
+        value != (int)value)
+    {
+      port.println(F("CROSS MOET 4..8 ZIJN"));
+      return;
+    }
+
+    settings.crossMin = (uint8_t)value;
+  }
+
+  else if (strcmp(name, "MID") == 0)
+  {
+    if (value < 0 || value > 500 ||
+        value != (int)value)
+    {
+      port.println(F("MID MOET 0..500 MS ZIJN"));
+      return;
+    }
+
+    settings.midMs = (uint16_t)value;
   }
 
   else

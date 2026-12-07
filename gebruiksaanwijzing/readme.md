@@ -68,6 +68,8 @@ Deze commando's horen bij de definitieve code, [evaluatiecode v2](../code/finaal
 | `BACK` | 0–255 | 60 | hoogste PWM achteruit van het binnenwiel |
 | `FAST` | 0–150 | 0 | extra PWM op rechte stukken |
 | `BRAKE` | 0/1 | 0 | 1 = beide motoren vooruit op dezelfde manier aangestuurd |
+| `CROSS` | 4–8 | 6 | zoveel sensoren zwart (kort na elkaar) = kruispunt, voor de rondetijden |
+| `MID` | 0–500 ms | 60 | de lijn lag hoogstens zo lang voor het kruispunt in het midden; 0 = niet controleren |
 | `REV` | 0/1 | 0 | stuurrichting omkeren |
 | `DEBUG` | 0/1 | 0 | meetwaarden tonen via USB |
 
@@ -100,6 +102,8 @@ Zelf afregelen:
 2. Druk op START. De tijd begint bij het **eerste kruispunt**.
 3. Laat de robot rijden tot hij 7 keer over het kruispunt gereden is: dat zijn 3 volledige rondes. Daar stopt de tijd vanzelf; de robot rijdt door.
 4. Druk op STOP. De app toont de tijd per ronde en het totaal.
+
+Na STOP toont de app wat de robot gezien heeft (`KRUISPUNTEN: … MEESTE ZWART: … SAMEN: … MIDDEN: …`). Mist hij het kruispunt, zet `CROSS` dan lager dan of gelijk aan `SAMEN`, of `MID` hoger dan `MIDDEN`. Telt hij ook een bocht mee, zet `CROSS` dan hoger of `MID` lager.
 
 De eerste ronde heeft een vliegende start. De tijd is dus niet precies dezelfde als met een stopwatch vanaf stilstand.
 
