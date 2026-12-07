@@ -118,6 +118,12 @@
             <option value="4018">parcours 2 (4018 mm)</option>
           </select>
         </label>
+        <label>Robot ziet het kruispunt
+          <select id="perLap">
+            <option value="1" selected>1 keer per ronde</option>
+            <option value="2">2 keer per ronde</option>
+          </select>
+        </label>
         <span id="lap3"></span>
       </div>
       <div class="modeinfo" id="crossInfo" style="margin-top:8px"></div>
@@ -125,7 +131,7 @@
         <thead><tr><th>ronde</th><th>tijd</th><th>gemiddelde snelheid</th><th>opmerking</th></tr></thead>
         <tbody id="laps"></tbody>
       </table>
-      <div class="hint">De robot rijdt 2 keer per ronde over het kruispunt. Passage 1 start de tijd, passage 3 is ronde 1, passage 5 is ronde 2 en passage 7 is ronde 3. Daar stopt de tijd; de robot rijdt door tot je op STOP drukt.</div>
+      <div class="hint">De eerste keer dat de robot het kruispunt ziet, start de tijd. Na 3 rondes stopt de klok; de robot rijdt door tot je op STOP drukt. <b>1 keer per ronde:</b> elke volgende keer is een ronde (een tweede melding te kort erna telt niet mee). <b>2 keer per ronde:</b> om de andere keer is een ronde.</div>
     </div>
 
     <div class="card" style="margin-top:16px">
@@ -312,21 +318,34 @@ function setRunning(r) { setPill("runState", r ? "RIJDT" : "gestopt", r ? "run" 
 
 // ---------------------------------------------------------------- rondetijden
 // De robot stuurt bij elke passage "KRUIS <nummer> <ms sinds passage 1>".
-// Oneven nummers zijn telkens dezelfde richting: daartussen ligt 1 ronde.
-const PER_LAP = 2, LAPS = 3;  // na 3 rondes (passage 7) stopt de tijdmeting
+// 2 per ronde: oneven nummers zijn telkens dezelfde richting, daartussen ligt 1 ronde.
+// 1 per ronde: de robot herkent maar een van de twee richtingen, elke melding is een ronde.
+const LAPS = 3;               // na 3 rondes stopt de klok
+const MAX_SPEED = 1.1;        // m/s; bij 1 per ronde telt een snellere "ronde" niet mee
+const perLap = () => Number($("perLap").value);
 const cross = {};             // nummer -> ms
-let lapTimer = null, lapLocal = 0;
+let lapTimer = null, lapLocal = 0, lapDone = false;
 
 const sec = ms => (ms / 1000).toFixed(2).replace(".", ",") + " s";
 const speed = (laps, ms) => (laps * Number($("track").value) / ms).toFixed(2).replace(".", ",") + " m/s";
 
-function lapList() {
-  const out = [];
-  for (let n = 1 + PER_LAP; ; n += PER_LAP) {
-    if (!Object.keys(cross).some(k => Number(k) >= n)) return out;
-    const a = cross[n - PER_LAP], b = cross[n];
-    out.push(a === undefined || b === undefined ? null : b - a);   // null = bericht niet ontvangen
+// Tijdstippen [ms] van start en einde van elke ronde; null = bericht niet ontvangen
+function lapPoints() {
+  const nrs = Object.keys(cross).map(Number).sort((a, b) => a - b);
+  if (!nrs.length) return [];
+  const pts = [];
+  if (perLap() === 2) {
+    for (let n = 1; n <= nrs[nrs.length - 1]; n += 2) pts.push(cross[n] === undefined ? null : cross[n]);
+  } else {
+    for (const n of nrs)
+      if (!pts.length || cross[n] - pts[pts.length - 1] >= Number($("track").value) / MAX_SPEED) pts.push(cross[n]);
   }
+  return pts.slice(0, LAPS + 1);
+}
+
+function lapList() {
+  const pts = lapPoints();
+  return pts.slice(1).map((b, i) => b === null || pts[i] === null ? null : b - pts[i]);
 }
 
 function renderLaps() {
@@ -351,6 +370,7 @@ function lapStop() { clearInterval(lapTimer); lapTimer = null; }
 
 function lapReset() {
   lapStop();
+  lapDone = false;
   for (const k in cross) delete cross[k];
   $("lapClock").textContent = sec(0);
   $("lapInfo").textContent = "Wachten op het eerste kruispunt…";
@@ -359,15 +379,18 @@ function lapReset() {
 
 function lapCross(n, ms) {
   if (n === 1) lapReset();
+  if (lapDone) return;
   cross[n] = ms;
   lapLocal = performance.now() - ms;
   if (!lapTimer) lapTimer = setInterval(() => { $("lapClock").textContent = sec(performance.now() - lapLocal); }, 50);
   $("lapClock").textContent = sec(ms);
-  $("lapInfo").textContent = "Kruispunt " + n + " gezien, ronde " + (Math.floor((n - 1) / PER_LAP) + 1) + " bezig";
+  const laps = lapList().length;
+  $("lapInfo").textContent = "Kruispunt gezien (melding " + n + "), ronde " + (laps + 1) + " bezig";
   renderLaps();
-  if (n >= 1 + LAPS * PER_LAP) {
+  if (laps >= LAPS) {
     lapStop();
-    $("lapClock").textContent = sec(ms);
+    lapDone = true;
+    $("lapClock").textContent = sec(lapPoints()[LAPS]);
     $("lapInfo").textContent = "Klaar: " + LAPS + " rondes gemeten. Je mag op STOP drukken.";
   }
 }
@@ -375,10 +398,9 @@ function lapCross(n, ms) {
 function lapEnd() {
   if (!lapTimer) return;
   lapStop();
-  const n = Math.max(...Object.keys(cross).map(Number));
-  const last = n - (n - 1) % PER_LAP;              // laatste volledige ronde
-  $("lapClock").textContent = sec(cross[last] || 0);
-  $("lapInfo").textContent = "Gestopt: " + (last - 1) / PER_LAP + " volledige ronde(s)";
+  const pts = lapPoints();
+  $("lapClock").textContent = sec(pts[pts.length - 1] || 0);
+  $("lapInfo").textContent = "Gestopt: " + (pts.length - 1) + " volledige ronde(s)";
 }
 
 // ---------------------------------------------------------------- ontvangen
@@ -575,6 +597,7 @@ document.addEventListener("keydown", e => {
 });
 
 $("track").addEventListener("change", renderLaps);
+$("perLap").addEventListener("change", renderLaps);
 
 // ---------------------------------------------------------------- handmatig rijden
 // Stuurt elke 120 ms "DRV <links> <rechts>" zolang een richting ingedrukt is.

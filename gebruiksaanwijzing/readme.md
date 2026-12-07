@@ -98,12 +98,14 @@ Zelf afregelen:
 5. `SAVE`
 
 ### rondetijden
-1. Zet de robot op parcours 1 of 2 en kies dat parcours in de app.
+1. Zet de robot op parcours 1 of 2 en kies dat parcours in de app. Kies ook of de robot het kruispunt **1 of 2 keer per ronde** ziet. Hij rijdt er 2 keer per ronde over, maar op de robot bleek dat hij soms maar één van de twee richtingen herkent.
 2. Druk op START. De tijd begint bij het **eerste kruispunt**.
-3. Laat de robot rijden tot hij 7 keer over het kruispunt gereden is: dat zijn 3 volledige rondes. Daar stopt de tijd vanzelf; de robot rijdt door.
+3. Laat de robot 3 rondes rijden tot de klok vanzelf stopt: na 4 meldingen (1 keer per ronde) of 7 meldingen (2 keer per ronde). De robot rijdt door.
 4. Druk op STOP. De app toont de tijd per ronde en het totaal.
 
 Na STOP toont de app wat de robot gezien heeft (`KRUISPUNTEN: … MEESTE ZWART: … SAMEN: … MIDDEN: …`). Mist hij het kruispunt, zet `CROSS` dan lager dan of gelijk aan `SAMEN`, of `MID` hoger dan `MIDDEN`. Telt hij ook een bocht mee, zet `CROSS` dan hoger of `MID` lager.
+
+De regel `RONDES: … TIJD: …` die de robot zelf na STOP stuurt, rekent altijd met 2 meldingen per ronde. Gebruik bij 1 keer per ronde de tijden in de app.
 
 De eerste ronde heeft een vliegende start. De tijd is dus niet precies dezelfde als met een stopwatch vanaf stilstand.
 
